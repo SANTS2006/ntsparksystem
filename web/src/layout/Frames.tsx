@@ -145,7 +145,7 @@ export function AuthFrame({ admin }: { admin?: boolean }) {
     <div className="absolute right-4 top-4 z-10 flex items-center gap-2"><ThemeToggle className="text-white! hover:bg-white/10!" />{!admin && <Link to="/" className="rounded-xl border border-white/25 px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Back to website</Link>}</div>
     <div className="mx-auto grid min-h-screen w-[90%] items-center gap-10 py-14 lg:grid-cols-[1fr_minmax(0,600px)] lg:gap-16">
       <div className="animate-fade-up"><Link to="/" aria-label="Home"><Logo chip className="h-16 w-32" /></Link>
-        <h2 className="mt-8 text-4xl font-extrabold leading-[1.05] tracking-tight text-white! sm:text-5xl xl:text-6xl">{admin ? <>Platform<br />administration</> : <>Transport<br />parks made<br />easy.</>}</h2>
+        <h2 style={{ color: "#fff" }} className="mt-8 text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl xl:text-6xl">{admin ? <>Platform<br />administration</> : <>Transport<br />parks made<br />easy.</>}</h2>
         <p className="mt-5 max-w-md text-base text-blue-100/90">{admin ? "Restricted area. Every action is audited and protected by two-step verification." : "Live seats, QR tickets, cashier desks, fleet and finance — in one secure platform."}</p></div>
       <div className="glass animate-fade-up w-full rounded-[28px] p-7 sm:p-11"><Outlet /></div></div></div>;
 }

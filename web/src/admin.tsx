@@ -66,11 +66,21 @@ export function AdminReset() {
       <button type="button" className="text-left text-sm font-medium text-brand-600" onClick={() => setRec(!rec)}>{rec ? "Use authenticator code" : "Use a recovery code"}</button>
       <button className={btn} disabled={m.isPending}>Change password</button>{msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}</form>);
 }
+/** Recovery codes are shown once: the admin must confirm they saved them, then is sent straight to sign in. */
+function RecoveryCodes({ codes, to }: { codes: string[]; to: string }) {
+  const [saved, setSaved] = useState(false); const [go, setGo] = useState(false);
+  if (go) return <Navigate to={to} replace state={{ msg: "Account activated. Sign in with your email, password and authenticator code." }} />;
+  return <div className="grid gap-4"><h1 className="text-xl font-bold">Save your recovery codes</h1><p className="text-sm">Each works once if you lose your authenticator. They are shown only now.</p>
+    <pre className="rounded-lg border border-white/20 bg-white/10 p-3 text-sm text-white">{codes.join("\n")}</pre>
+    <button type="button" className="text-sm font-semibold text-brand-600" onClick={() => navigator.clipboard?.writeText(codes.join("\n"))}>Copy codes</button>
+    <label className="flex cursor-pointer items-start gap-3 text-sm"><input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[#15803d]" /><span>I have saved these recovery codes somewhere safe.</span></label>
+    <Button size="lg" disabled={!saved} onClick={() => setGo(true)}>Continue to sign in</Button></div>;
+}
 export function AcceptInvite() {
   const { code, p } = useA(); const [f, setF] = useState({ token: "", password: "" }); const [mfa, setMfa] = useState<{ secret: string } | null>(null); const [totp, setTotp] = useState(""); const [codes, setCodes] = useState<string[] | null>(null); const [msg, setMsg] = useState("");
   const begin = useMutation({ mutationFn: () => api<{ secret: string }>(p("/accept-invite/begin"), { method: "POST", body: JSON.stringify(f) }), onSuccess: setMfa, onError: () => setMsg("Invalid or expired invitation, or weak password (min 12).") });
   const fin = useMutation({ mutationFn: () => api<{ recoveryCodes: string[] }>(p("/accept-invite/finish"), { method: "POST", body: JSON.stringify({ ...f, code: totp }) }), onSuccess: (r) => setCodes(r.recoveryCodes), onError: () => setMsg("Invalid code.") });
-  if (codes) return <div className={card}><h1 className="text-xl font-bold">Save your recovery codes</h1><p className="text-sm">Each works once if you lose your authenticator. They will not be shown again.</p><pre className="rounded bg-slate-100 p-3 text-sm">{codes.join("\n")}</pre><Link className={btn + " text-center"} to={`/${code}/login`}>Continue to sign in</Link></div>;
+  if (codes) return <RecoveryCodes codes={codes} to={`/${code}/login`} />;
   if (mfa) return (
     <form className={card} onSubmit={(e) => { e.preventDefault(); setMsg(""); fin.mutate(); }}><h1 className="text-xl font-bold">Set up your authenticator</h1><p className="text-sm">Add this key to an authenticator app, then enter the 6-digit code.</p>
       <code className="break-all rounded bg-slate-100 p-2 text-xs">{mfa.secret}</code><input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className={inp} placeholder="123456" onChange={(e) => setTotp(e.target.value)} /><button className={btn}>Activate account</button>{msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}</form>);
