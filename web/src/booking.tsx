@@ -80,7 +80,7 @@ export function Login({ after }: { after?: string } = {}) {
       <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="grid gap-4">
         <TextField required label="Email or phone" placeholder="name@example.com or +232…" autoComplete="username" autoFocus onChange={(e) => setF({ ...f, identifier: e.target.value })} />
         <PasswordField required label="Password" placeholder="Your password" autoComplete="current-password" onChange={(e) => setF({ ...f, password: e.target.value })} />
-        {needMfa && <TextField required autoFocus label="Authenticator code" inputMode="numeric" pattern="\\d{6}" maxLength={6} placeholder="6-digit code" hint="From your authenticator app" onChange={(e) => setF({ ...f, totp: e.target.value })} />}
+        {needMfa && <TextField required autoFocus label="Authenticator code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="6-digit code" hint="From your authenticator app" onChange={(e) => setF({ ...f, totp: e.target.value })} />}
         {err && <InlineAlert tone="danger">{err}</InlineAlert>}
         <Button type="submit" size="lg" loading={m.isPending}>Sign in</Button>
         <GoogleButton />

@@ -47,7 +47,7 @@ export function AdminLogin() {
       <h1 className="text-xl font-bold">Platform access</h1>
       <input required type="email" placeholder="Email" autoComplete="username" className="rounded border p-2" onChange={(e) => setF({ ...f, email: e.target.value })} />
       <input required type="password" placeholder="Password" autoComplete="current-password" className="rounded border p-2" onChange={(e) => setF({ ...f, password: e.target.value })} />
-      <input required inputMode="numeric" pattern="\d{6}" placeholder="Authenticator code" className="rounded border p-2" onChange={(e) => setF({ ...f, totp: e.target.value })} />
+      <input required inputMode="numeric" pattern="[0-9]{6}" placeholder="Authenticator code" className="rounded border p-2" onChange={(e) => setF({ ...f, totp: e.target.value })} />
       <button className="rounded bg-[#1d4ed8] p-2 font-semibold text-white">Sign in</button>
       {msg && <p role="status" className="text-sm">{msg}</p>}
     </form>

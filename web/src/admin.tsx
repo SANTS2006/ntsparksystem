@@ -39,7 +39,7 @@ export function AdminLogin() {
     <AuthLayout title="Two-step verification" subtitle="Step 2 of 2 · enter the 6-digit code from your authenticator app.">
       <form onSubmit={(e) => { e.preventDefault(); setMsg(""); login.mutate(); }} className="grid gap-5">
         {useRec ? <TextField required autoFocus label="Recovery code" placeholder="XXXXX-XXXXX" value={f.recoveryCode} onChange={(e) => setF({ ...f, recoveryCode: e.target.value })} />
-          : <TextField required autoFocus label="Authenticator code" inputMode="numeric" pattern="\\d{6}" maxLength={6} placeholder="123456" autoComplete="one-time-code" title="Enter the 6 digits shown in your app" value={f.totp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
+          : <TextField required autoFocus label="Authenticator code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="123456" autoComplete="one-time-code" title="Enter the 6 digits shown in your app" value={f.totp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
         {msg && <InlineAlert tone="danger">{msg}</InlineAlert>}
         <Button type="submit" size="lg" loading={login.isPending}>Verify and sign in</Button>
         <div className="flex justify-between text-sm"><button type="button" className="font-medium text-brand-600" onClick={() => { setUseRec(!useRec); setMsg(""); }}>{useRec ? "Use authenticator code" : "Use a recovery code"}</button><button type="button" className="font-medium text-brand-600" onClick={() => { setStep("creds"); setMsg(""); }}>Back</button></div>
@@ -61,7 +61,7 @@ export function AdminReset() {
     <form className={card} onSubmit={(e) => { e.preventDefault(); setMsg(""); m.mutate(); }}><h1 className="text-xl font-bold">Choose a new password</h1>
       <input required placeholder="Reset token from email" className={inp} onChange={(e) => setF({ ...f, token: e.target.value.trim() })} />
       <input required type="password" minLength={12} autoComplete="new-password" placeholder="New password (min 12)" className={inp} onChange={(e) => setF({ ...f, password: e.target.value })} />
-      {rec ? <input required placeholder="Recovery code" className={inp} onChange={(e) => setF({ ...f, recoveryCode: e.target.value })} /> : <input required inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="Authenticator code" className={inp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
+      {rec ? <input required placeholder="Recovery code" className={inp} onChange={(e) => setF({ ...f, recoveryCode: e.target.value })} /> : <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="Authenticator code" className={inp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
       <button type="button" className="text-left text-sm font-medium text-brand-600" onClick={() => setRec(!rec)}>{rec ? "Use authenticator code" : "Use a recovery code"}</button>
       <button className={btn} disabled={m.isPending}>Change password</button>{msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}</form>);
 }
@@ -72,7 +72,7 @@ export function AcceptInvite() {
   if (codes) return <div className={card}><h1 className="text-xl font-bold">Save your recovery codes</h1><p className="text-sm">Each works once if you lose your authenticator. They will not be shown again.</p><pre className="rounded bg-slate-100 p-3 text-sm">{codes.join("\n")}</pre><Link className={btn + " text-center"} to={`/${code}/login`}>Continue to sign in</Link></div>;
   if (mfa) return (
     <form className={card} onSubmit={(e) => { e.preventDefault(); setMsg(""); fin.mutate(); }}><h1 className="text-xl font-bold">Set up your authenticator</h1><p className="text-sm">Add this key to an authenticator app, then enter the 6-digit code.</p>
-      <code className="break-all rounded bg-slate-100 p-2 text-xs">{mfa.secret}</code><input required inputMode="numeric" pattern="\d{6}" maxLength={6} className={inp} placeholder="123456" onChange={(e) => setTotp(e.target.value)} /><button className={btn}>Activate account</button>{msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}</form>);
+      <code className="break-all rounded bg-slate-100 p-2 text-xs">{mfa.secret}</code><input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className={inp} placeholder="123456" onChange={(e) => setTotp(e.target.value)} /><button className={btn}>Activate account</button>{msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}</form>);
   return (
     <form className={card} onSubmit={(e) => { e.preventDefault(); setMsg(""); begin.mutate(); }}><h1 className="text-xl font-bold">Accept invitation</h1>
       <input required placeholder="Invitation token" className={inp} onChange={(e) => setF({ ...f, token: e.target.value.trim() })} />
@@ -209,12 +209,12 @@ export function AdminSecurity() {
         <form className="grid gap-2" onSubmit={async (e) => { e.preventDefault(); setMsg(""); if ((await ask("Turn off two-step verification? All your sessions will be signed out and future sign-ins need only your password."))) off.mutate(); }}>
           <p className="text-sm text-amber-700">Turning this off lowers the protection of an account with platform-wide access.</p>
           <input required type="password" placeholder="Current password" autoComplete="current-password" className={inp} onChange={(e) => setF({ ...f, password: e.target.value })} />
-          {useRec ? <input required placeholder="Recovery code" className={inp} onChange={(e) => setF({ ...f, recoveryCode: e.target.value })} /> : <input required inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="Authenticator code" className={inp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
+          {useRec ? <input required placeholder="Recovery code" className={inp} onChange={(e) => setF({ ...f, recoveryCode: e.target.value })} /> : <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="Authenticator code" className={inp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
           <button type="button" className="text-left text-sm font-medium text-brand-600" onClick={() => setUseRec(!useRec)}>{useRec ? "Use authenticator code" : "Use a recovery code"}</button>
           <button className="rounded border border-red-300 p-2 text-red-700" disabled={off.isPending}>Turn off two-step verification</button></form>
       ) : setup ? (
         <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); setMsg(""); verify.mutate(); }}><p className="text-sm">Add this key to an authenticator app and enter the code.</p><code className="break-all rounded bg-slate-100 p-2 text-xs">{setup.secret}</code>
-          <input required inputMode="numeric" pattern="\d{6}" maxLength={6} className={inp} placeholder="123456" onChange={(e) => setCode6(e.target.value)} /><button className={btn}>Turn on</button></form>
+          <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className={inp} placeholder="123456" onChange={(e) => setCode6(e.target.value)} /><button className={btn}>Turn on</button></form>
       ) : <button className={btn} onClick={() => begin.mutate()}>Turn on two-step verification</button>}
       {msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}</div>);
 }

@@ -38,7 +38,7 @@ export function MfaSettings() {
       {setup && <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); verify.mutate(); }}>
         <p className="text-sm">Add this key in your authenticator app, then enter the 6-digit code.</p>
         <code className="break-all rounded bg-slate-100 p-2 text-xs">{setup.secret}</code>
-        <input required inputMode="numeric" pattern="\d{6}" maxLength={6} className={inp} placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} /><button className={btn}>Confirm</button></form>}
+        <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} className={inp} placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} /><button className={btn}>Confirm</button></form>}
       {rc && <div><p className="text-sm font-semibold">Save these recovery codes now — each works once and they are not shown again.</p><pre className="mt-1 rounded bg-slate-100 p-3 text-sm">{rc.join("\n")}</pre></div>}
       {msg && <p role="status" className="text-sm">{msg}</p>}
       <ChangeContact /></div>);

@@ -129,3 +129,28 @@ input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus { box-shad
 :root.dark .text-white, :root.dark .text-white\! { color: #fff !important; }
 :root.dark .hover\:text-white:hover { color: #fff !important; }
 :root.dark .border-white { border-color: rgb(255 255 255 / .3); }
+
+/* ───────── Contrast pass (WCAG AA in both themes) ───────── */
+:root.dark { --color-body: #d3dcf0; --color-muted: #a9b7d6; --color-slate-400: #9fb0d2; --color-slate-500: #a9b7d6; --color-slate-600: #c0cbe4; --color-slate-700: #dbe3f4; --color-brand-700: #b3cdff; }
+:root:not(.dark) { --color-muted: #475569; }
+:root.dark .text-brand-600 { color: #9bbcff; }
+:root.dark .bg-brand-600 { color: #fff; }
+:root.dark input::placeholder, :root.dark textarea::placeholder { color: #8394b8; }
+:root.dark th { color: #c0cbe4; }
+/* auth screens: always light-on-dark, regardless of theme */
+.auth-bg h1, .auth-bg h2, .auth-bg h3 { color: #fff !important; }
+.auth-bg > div > div > p { color: #dbe6ff !important; }
+.auth-bg .glass h1, .auth-bg .glass h2 { color: #fff !important; }
+.auth-bg .glass p, .auth-bg .glass .text-muted, .auth-bg .glass span { color: rgb(255 255 255 / .86) !important; }
+.auth-bg .glass label, .auth-bg .glass legend { color: #fff !important; }
+.auth-bg .glass input, .auth-bg .glass select, .auth-bg .glass textarea { color: #fff !important; }
+.auth-bg .glass input::placeholder { color: rgb(255 255 255 / .62) !important; }
+.auth-bg .glass a, .auth-bg .glass button.text-brand-600, .auth-bg .glass .text-brand-600 { color: #d4ef6a !important; font-weight: 600; }
+.auth-bg .glass button.bg-brand-600, .auth-bg .glass button.bg-brand-600 *, .auth-bg .glass a.bg-brand-600 { color: #0b1b3a !important; }
+.auth-bg .glass button.bg-brand-600 { background: #b5d334 !important; }
+.auth-bg .glass .field-error, .auth-bg .glass [role="alert"] { color: #ffb4b4 !important; }
+.auth-bg .glass .field-error { font-size: .8rem; }
+.auth-bg .glass .bg-red-50, .auth-bg .glass .bg-amber-50, .auth-bg .glass .bg-sky-50, .auth-bg .glass .bg-emerald-50 { background: rgb(255 255 255 / .08) !important; border-color: rgb(255 255 255 / .25) !important; }
+.auth-bg .glass .bg-red-50 *, .auth-bg .glass .bg-amber-50 *, .auth-bg .glass .bg-sky-50 * { color: #fff !important; }
+.auth-bg .glass .bg-brand-50, .auth-bg .glass .bg-white, .auth-bg .glass .bg-slate-50 { background: rgb(181 211 52 / .2) !important; border-color: #b5d334 !important; }
+.auth-bg .glass label.border, .auth-bg .glass label[class*="border"] { border-color: rgb(255 255 255 / .35); }

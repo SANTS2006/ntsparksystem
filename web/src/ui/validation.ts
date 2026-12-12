@@ -11,8 +11,9 @@ const msg = (el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement): st
   if (v.stepMismatch || v.badInput) return "Enter a valid number";
   return `${label}: invalid value`;
 };
-const slot = (el: Element) => { let n = el.nextElementSibling; if (n?.classList.contains("field-error")) return n as HTMLElement; const host = el.closest("div.relative") ?? el; const p = document.createElement("p"); p.className = "field-error"; p.setAttribute("role", "alert"); host.insertAdjacentElement("afterend", p); return p; };
-const clear = (el: Element) => { el.removeAttribute("aria-invalid"); const host = el.closest("div.relative") ?? el; [el.nextElementSibling, host.nextElementSibling].forEach((n) => n?.classList.contains("field-error") && n.remove()); };
+const hostOf = (el: Element): Element => { const p = el.parentElement; return p && p.matches("div.relative") && p.querySelectorAll("input,select,textarea").length === 1 ? p : el; };
+const slot = (el: Element) => { let n = el.nextElementSibling; if (n?.classList.contains("field-error")) return n as HTMLElement; const host = hostOf(el); const p = document.createElement("p"); p.className = "field-error"; p.setAttribute("role", "alert"); host.insertAdjacentElement("afterend", p); return p; };
+const clear = (el: Element) => { el.removeAttribute("aria-invalid"); const host = hostOf(el); [el.nextElementSibling, host.nextElementSibling].forEach((n) => n?.classList.contains("field-error") && n.remove()); };
 export function initValidation() {
   document.addEventListener("invalid", (e) => {
     const el = e.target as HTMLInputElement; e.preventDefault();
