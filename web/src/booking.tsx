@@ -1,3 +1,4 @@
+import { Loading } from "./ui/kit";
 import { useState } from "react";
 import { Skeleton } from "./ui/kit";
 import { AuthLayout, GoogleButton } from "./ui/Auth";
@@ -62,7 +63,7 @@ export function SeatPicker() {
           <button disabled={book.isPending} style={{ background: brand }} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-60">{book.isPending ? "Reserving…" : `Reserve ${valid.length} seat(s) & pay`}</button>
           <p className="text-xs text-muted">Seats are held for 10 minutes. Your booking is confirmed only after payment is verified.</p>
         </form>)}
-      {err && <p role="alert" className="mt-3 text-sm text-danger">{err} <Link to="/login" className="underline">Sign in</Link></p>}
+      {err && <p role="alert" className="mt-3 text-sm text-danger">{err} <Link to="/login" className="">Sign in</Link></p>}
     </div>
   );
 }
@@ -75,7 +76,7 @@ export function Login({ after }: { after?: string } = {}) {
   const [err, setErr] = useState("");
   const m = useMutation({ mutationFn: () => api<{ csrfToken?: string; mfaRequired?: boolean }>("/auth/login", { method: "POST", body: JSON.stringify({ ...f, totp: f.totp || undefined }) }), onSuccess: (r) => { if (r.mfaRequired) { setNeedMfa(true); return; } setCsrf(r.csrfToken!); after ? nav(after) : nav(-1); }, onError: () => setErr("Invalid credentials") });
   return (
-    <AuthLayout title="Welcome back" subtitle="Sign in to manage your bookings or your park." footer={<>New here? <a className="font-semibold text-brand-600 hover:underline" href="/register">Create an account</a></>}>
+    <AuthLayout title="Welcome back" subtitle="Sign in to manage your bookings or your park." footer={<>New here? <a className="font-semibold text-brand-600" href="/register">Create an account</a></>}>
       <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="grid gap-4">
         <TextField required label="Email or phone" placeholder="name@example.com or +232…" autoComplete="username" autoFocus onChange={(e) => setF({ ...f, identifier: e.target.value })} />
         <PasswordField required label="Password" placeholder="Your password" autoComplete="current-password" onChange={(e) => setF({ ...f, password: e.target.value })} />
@@ -83,7 +84,7 @@ export function Login({ after }: { after?: string } = {}) {
         {err && <InlineAlert tone="danger">{err}</InlineAlert>}
         <Button type="submit" size="lg" loading={m.isPending}>Sign in</Button>
         <GoogleButton />
-        <a className="text-center text-sm font-medium text-brand-600 hover:underline" href="/forgot">Forgot password?</a>
+        <a className="text-center text-sm font-medium text-brand-600" href="/forgot">Forgot password?</a>
       </form>
     </AuthLayout>
   );
@@ -96,15 +97,15 @@ export function BookingResult() {
   const [started] = useState(Date.now()); const [err, setErr] = useState("");
   const retry = useMutation({ mutationFn: async () => { const p = await api<{ redirectUrl: string }>("/payments/checkout", { method: "POST", body: JSON.stringify({ reference: ref }) }); window.location.href = p.redirectUrl; }, onError: (e: any) => setErr(e.status === 409 ? "Your seat hold has expired. Please choose your seats again." : "Could not restart the payment. Please try again.") });
   const s = q.data?.status; const slow = Date.now() - started > 120_000;
-  const again = q.data && <Link className="font-medium text-brand-600 hover:underline" to={`/trip/${q.data.tripId}`}>Choose seats again</Link>;
+  const again = q.data && <Link className="font-medium text-brand-600" to={`/trip/${q.data.tripId}`}>Choose seats again</Link>;
   let body;
-  if (q.isError) body = <p role="alert" className="mt-4 text-danger">We couldn't find this booking. {(q.error as any)?.status === 401 ? <>Please <Link to="/login" className="underline">sign in</Link> to view it.</> : "Check the reference or sign in with the account that made it."}</p>;
-  else if (s === "CONFIRMED") body = <><p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">Payment received. Your booking is confirmed.</p><ul className="mt-3 grid gap-2">{q.data!.tickets.map((t) => <li key={t.number} className="flex justify-between rounded bg-white p-3 shadow-sm"><span>{t.number}</span><a className="font-medium text-brand-600 hover:underline" href={`/api/v1/tickets/pdf/${t.verifyToken}`}>Download ticket</a></li>)}</ul></>;
+  if (q.isError) body = <p role="alert" className="mt-4 text-danger">We couldn't find this booking. {(q.error as any)?.status === 401 ? <>Please <Link to="/login" className="">sign in</Link> to view it.</> : "Check the reference or sign in with the account that made it."}</p>;
+  else if (s === "CONFIRMED") body = <><p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">Payment received. Your booking is confirmed.</p><ul className="mt-3 grid gap-2">{q.data!.tickets.map((t) => <li key={t.number} className="flex justify-between rounded bg-white p-3 shadow-sm"><span>{t.number}</span><a className="font-medium text-brand-600" href={`/api/v1/tickets/pdf/${t.verifyToken}`}>Download ticket</a></li>)}</ul></>;
   else if (s === "PENDING" && cancelledReturn) body = <div className="mt-4 grid gap-2"><p className="rounded bg-amber-50 p-3 text-amber-800">You left the payment page without paying. Your seats are held for a short time.</p><button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition bg-brand-600 text-white shadow-sm hover:bg-brand-700 disabled:opacity-60" disabled={retry.isPending} onClick={() => { setErr(""); retry.mutate(); }}>{retry.isPending ? "Opening payment…" : "Pay now"}</button>{again}</div>;
-  else if (s === "PENDING") body = <div className="mt-4 grid gap-2"><p className="text-body">Waiting for payment confirmation from the provider…</p>{slow && <p className="text-sm text-amber-700">This is taking longer than usual. If you have been charged, do not pay again: your ticket will appear here once the provider confirms it.</p>}{slow && <button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition !min-h-9 !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50 justify-self-start" onClick={() => q.refetch()}>Check again</button>}</div>;
+  else if (s === "PENDING") body = <div className="mt-4 grid gap-2"><p className="text-body">Waiting for payment confirmation from the provider…</p>{slow && <p className="text-sm text-amber-700">This is taking longer than usual. If you have been charged, do not pay again: your ticket will appear here once the provider confirms it.</p>}{slow && <button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition min-h-9! !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50 justify-self-start" onClick={() => q.refetch()}>Check again</button>}</div>;
   else if (s === "EXPIRED" || s === "CANCELLED" || s === "FAILED") body = <div className="mt-4 grid gap-2"><p role="alert" className="rounded bg-red-50 p-3 text-red-700">{s === "EXPIRED" ? "This booking expired before payment was completed." : "This booking was not completed."} No ticket was issued.</p>{again}</div>;
   else if (s === "REFUND_PENDING" || s === "REFUNDED") body = <p className="mt-4 rounded bg-slate-100 p-3">{s === "REFUNDED" ? "This booking has been refunded." : "A refund for this booking is being processed."}</p>;
-  else body = <Skeleton className="my-3 h-24" />;
+  else body = <Loading />;
   return (
     <div className="mx-auto max-w-xl p-6"><h1 className="text-2xl font-bold">Booking {ref}</h1>{body}{err && <p role="alert" className="mt-2 text-sm text-danger">{err} {again}</p>}</div>
   );

@@ -23,7 +23,7 @@ export function LegalPage({ slug: fixed }: { slug?: string }) {
 
 const STEPS = [["Search", "Pick your destination and date to see live trips, fares and seats left."], ["Choose seats", "Select your seat on the seat map. Seats are held for 10 minutes while you pay."], ["Pay", "Pay securely online, or reserve and pay at the park counter."], ["Travel", "Show the QR ticket from your phone or print it. Staff scan it at boarding."]];
 export const HowItWorks = () => (
-  <div className="mx-auto max-w-3xl p-6"><h1 className="text-2xl font-bold">How it works</h1>
+  <div className="w-full p-6"><h1 className="text-2xl font-bold">How it works</h1>
     <ol className="mt-4 grid gap-3 sm:grid-cols-2">{STEPS.map(([t, d], i) => <li key={t} className="rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)]"><span className="text-sm text-blue-700">Step {i + 1}</span><h2 className="font-semibold">{t}</h2><p className="text-sm text-body">{d}</p></li>)}</ol></div>);
 
 const FAQ: [string, string][] = [
@@ -35,7 +35,7 @@ const FAQ: [string, string][] = [
   ["Is my phone number shared?", "Only the park you book with sees your booking details. We do not sell personal data."],
 ];
 export const Faq = () => (
-  <div className="mx-auto max-w-3xl p-6"><h1 className="text-2xl font-bold">Frequently asked questions</h1>
+  <div className="w-full p-6"><h1 className="text-2xl font-bold">Frequently asked questions</h1>
     <div className="mt-4 grid gap-2">{FAQ.map(([q, a]) => <details key={q} className="rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)]"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-2 text-sm text-body">{a}</p></details>)}</div></div>);
 
 const CATS = ["GENERAL", "BOOKING", "PAYMENT", "REFUND", "PARK", "TECHNICAL", "OTHER"];

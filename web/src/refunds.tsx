@@ -19,7 +19,7 @@ export function RefundDesk() {
   const pending = list.data?.filter((r) => r.status === "PENDING_PROVIDER") ?? [], done = list.data?.filter((r) => r.status === "COMPLETED") ?? [];
   if (list.isError) return <InlineAlert tone="danger">The refund desk is available to managers, admins and accountants.</InlineAlert>;
   return (
-    <div className="mx-auto grid max-w-4xl gap-4 p-4"><div className="flex justify-between"><h1 className="text-2xl font-bold text-ink">Online refunds</h1><Link className="font-medium text-brand-600 hover:underline" to={`/park/${slug}`}>← Dashboard</Link></div>
+    <div className="mx-auto grid max-w-4xl gap-4 p-4"><div className="flex justify-between"><h1 className="text-2xl font-bold text-ink">Online refunds</h1><Link className="font-medium text-brand-600" to={`/park/${slug}`}>← Dashboard</Link></div>
       <p className="rounded bg-blue-50 p-2 text-sm text-blue-900">Monime has no refund API. Requesting a refund here releases the seats and records the debt. Pay the customer back yourself (Monime dashboard or another channel), then enter the provider reference to confirm. Nothing is marked refunded until you confirm.</p>
       {msg && <p role="status" className="text-sm">{msg}</p>}
       <section className="rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)]"><h2 className="font-semibold">Request a refund</h2>

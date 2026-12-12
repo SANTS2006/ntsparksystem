@@ -29,7 +29,7 @@ export function Register() {
   });
   const resend = (channel: "EMAIL" | "SMS") => api("/auth/resend", { method: "POST", body: JSON.stringify({ pendingId: pending!.id, channel }) }).then(() => setNote("If allowed, a new code was sent (60s cooldown)."));
 
-  if (done) return <div className="mx-auto mt-20 max-w-sm rounded-2xl bg-white p-6 text-center shadow"><h1 className="text-2xl font-bold text-ink">Account created</h1><Link className="mt-4 inline-block font-medium text-brand-600 hover:underline" to="/login">Sign in</Link></div>;
+  if (done) return <div className="mx-auto mt-20 max-w-sm rounded-2xl bg-white p-6 text-center shadow"><h1 className="text-2xl font-bold text-ink">Account created</h1><Link className="mt-4 inline-block font-medium text-brand-600" to="/login">Sign in</Link></div>;
 
   if (pending) return (
     <div className="mx-auto mt-16 grid max-w-sm gap-4 rounded-2xl border border-line bg-white p-6 shadow-[var(--shadow-card)]">
@@ -38,13 +38,13 @@ export function Register() {
         <form key={ch} className="grid gap-2" onSubmit={(e) => { e.preventDefault(); verify.mutate(ch); }}>
           <label className="text-sm">{ch === "EMAIL" ? "Code sent to your email" : "Code sent by SMS"}</label>
           <input required maxLength={6} minLength={6} autoComplete="one-time-code" className="text-center font-mono text-lg uppercase tracking-widest" value={codes[ch]} onChange={(e) => setCodes({ ...codes, [ch]: e.target.value })} />
-          <div className="flex gap-2"><button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition bg-brand-600 text-white shadow-sm hover:bg-brand-700 disabled:opacity-60 flex-1" disabled={verify.isPending}>Verify</button><button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition !min-h-9 !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" onClick={() => resend(ch)}>Resend</button></div>
+          <div className="flex gap-2"><button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition bg-brand-600 text-white shadow-sm hover:bg-brand-700 disabled:opacity-60 flex-1" disabled={verify.isPending}>Verify</button><button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition min-h-9! !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" onClick={() => resend(ch)}>Resend</button></div>
         </form>))}
       {note && <p className="text-xs text-muted">{note}</p>}{err && <p role="alert" className="text-sm text-danger">{err}</p>}
     </div>);
 
   return (
-    <AuthLayout title="Create your account" subtitle="Book seats, get tickets and manage trips." footer={<>Have an account? <Link className="font-semibold text-brand-600 hover:underline" to="/login">Sign in</Link></>}>
+    <AuthLayout title="Create your account" subtitle="Book seats, get tickets and manage trips." footer={<>Have an account? <Link className="font-semibold text-brand-600" to="/login">Sign in</Link></>}>
     <form onSubmit={(e) => { e.preventDefault(); reg.mutate(); }} className="grid gap-4">
       <TextField required minLength={2} label="Full name" placeholder="As on your ID" autoComplete="name" value={f.fullName} onChange={set("fullName")} />
       <RadioGroup inline name="m" label="Verify with" value={f.method} onChange={(v) => setF({ ...f, method: v as typeof f.method })} options={[{ value: "EMAIL", label: "Email" }, { value: "PHONE", label: "Phone" }, { value: "BOTH", label: "Email + phone" }]} />

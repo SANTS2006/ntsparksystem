@@ -3,9 +3,9 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "./api";
 
-const card = "mx-auto my-12 grid max-w-sm animate-fade-up gap-4 rounded-2xl border border-line bg-white p-8 shadow-[var(--shadow-pop)]";
-const inp = "rounded border p-2";
-const btn = "rounded bg-[#1d4ed8] p-2 font-semibold text-white disabled:opacity-60";
+const card = "grid gap-4";
+const inp = "w-full";
+const btn = "inline-flex h-11 items-center justify-center rounded-[10px] bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60";
 
 export function Forgot() {
   const [id, setId] = useState(""); const [sent, setSent] = useState(false);
@@ -18,7 +18,7 @@ export function Forgot() {
 function SetPassword({ endpoint, title }: { endpoint: "reset" | "activate"; title: string }) {
   const { token } = useParams(); const [p, setP] = useState(""); const [p2, setP2] = useState(""); const [err, setErr] = useState(""); const [ok, setOk] = useState(false);
   const m = useMutation({ mutationFn: () => api(`/auth/${endpoint}`, { method: "POST", body: JSON.stringify({ token, password: p }) }), onSuccess: () => setOk(true), onError: (e: any) => setErr(e.status === 422 ? "Password must be at least 10 characters" : "This link is invalid or has expired.") });
-  if (ok) return <div className={card}><p>Done. You can now sign in.</p><Link className="font-medium text-brand-600 hover:underline" to="/login">Sign in</Link></div>;
+  if (ok) return <div className={card}><p>Done. You can now sign in.</p><Link className="font-medium text-brand-600" to="/login">Sign in</Link></div>;
   return (
     <form className={card} onSubmit={(e) => { e.preventDefault(); if (p !== p2) return setErr("Passwords do not match"); setErr(""); m.mutate(); }}><h1 className="text-2xl font-bold text-ink">{title}</h1>
       <input required type="password" minLength={10} autoComplete="new-password" placeholder="New password (min 10)" className={inp} value={p} onChange={(e) => setP(e.target.value)} />

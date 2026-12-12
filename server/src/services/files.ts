@@ -20,6 +20,7 @@ export const PURPOSES: Record<string, Purpose> = {
   ID_DOCUMENT: { mimes: DOC, maxBytes: 8 * MB, isPublic: false, perm: "staff.manage", entity: "USER" },
   PARK_LOGO: { mimes: IMG, maxBytes: 2 * MB, isPublic: true, perm: "staff.manage", entity: "TENANT" },
   RECEIPT: { mimes: DOC, maxBytes: 5 * MB, isPublic: false, perm: "expense.manage", entity: "EXPENSE" },
+  AVATAR: { mimes: IMG, maxBytes: 2 * MB, isPublic: false, perm: null, entity: "USER" },
   CONTACT_ATTACHMENT: { mimes: DOC, maxBytes: 3 * MB, isPublic: false, perm: null, entity: "CONTACT" },
 };
 export const MAX_UPLOAD_BYTES = 8 * MB;

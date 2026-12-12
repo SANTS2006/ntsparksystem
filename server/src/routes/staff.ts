@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { notify } from "../services/notify.js";
+import { config } from "../config.js";
 import { z } from "zod";
 import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 import { prisma } from "../db.js";
@@ -25,10 +27,13 @@ staffRouter.post("/", asyncH(async (req, res) => {
   let user = await prisma.user.findFirst({ where: { OR: [...(v.email ? [{ email: v.email }] : []), ...(e164 ? [{ phoneE164: e164 }] : [])] } });
   if (user?.isPlatform) return res.status(409).json({ error: "Account cannot be added" });
   const created = !user;
+  const tn = await prisma.tenant.findUnique({ where: { id: T(req) }, select: { name: true, slug: true } }); const parkName = tn?.name ?? "the park", slug = tn?.slug ?? "";
+  const roleLabel = (r: string) => r.toLowerCase().replace(/_/g, " ");
   if (!user) user = await prisma.user.create({ data: { fullName: v.fullName, email: v.email, phoneE164: e164, status: "PENDING" } });
   const m = await prisma.membership.create({ data: { tenantId: T(req), userId: user.id, role: v.role } }).catch(() => null);
   if (!m) return res.status(409).json({ error: "Already has this role in the park" });
-  if (created) { const raw = await createAuthToken(user.id, "ACTIVATE"); await notifyUser({ ...user, emailVerified: user.email ? new Date() : null, phoneVerified: user.email ? null : new Date() }, "Activate your staff account", `You were added as ${v.role.toLowerCase().replace("_", " ")}. Activate (valid 72h): ${link("activate", raw)}`).catch(() => null); }
+  if (created) { const raw = await createAuthToken(user.id, "ACTIVATE"); await notifyUser({ ...user, emailVerified: user.email ? new Date() : null, phoneVerified: user.email ? null : new Date() }, "Activate your staff account", `You have been added to ${parkName} as ${roleLabel(v.role)}.\n\nYour login: ${v.email ?? "your phone number"}\nSet your password (link valid 72 hours): ${link("activate", raw)}\nYour park workspace: ${config.APP_ORIGIN}/park/${slug}\n\nFor your security no password is sent by email: you choose your own when you activate.`).catch(() => null); }
+  if (!created && user) { await notify([user.id], { kind: "STAFF", tenantId: T(req), title: `New role: ${roleLabel(v.role)}`, body: `You were given the ${roleLabel(v.role)} role at ${parkName}.`, link: `/park/${slug}` }); notifyUser(user, `Your new role at ${parkName}`, `You now have the ${roleLabel(v.role)} role at ${parkName}. Open your workspace: ${config.APP_ORIGIN}/park/${slug}`).catch(() => null); }
   await audit("staff.added", { tenantId: T(req), actorId: U(req), resource: user.id, ip: req.ip, meta: { role: v.role, newAccount: created } });
   res.status(201).json({ userId: user.id, role: v.role, activationSent: created });
 }));

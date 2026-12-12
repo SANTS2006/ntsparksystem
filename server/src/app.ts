@@ -23,6 +23,9 @@ import { reconciliationRouter } from "./routes/reconciliation.js";
 import { brandingRouter, publicParkRouter } from "./routes/branding.js";
 import { dashboardRouter } from "./routes/dashboard.js";
 import { searchRouter } from "./routes/search.js";
+import { notificationRouter } from "./routes/notifications.js";
+import { feedbackRouter, parkFeedbackRouter } from "./routes/feedback.js";
+import { accountRouter } from "./routes/account.js";
 import { googleRouter, googleEnabled } from "./routes/googleAuth.js";
 import path from "node:path";
 import fs from "node:fs";
@@ -49,6 +52,10 @@ export function buildApp() {
   app.use(originCheck);
 
   app.get("/api/v1/health", (_req, res) => res.json({ ok: true }));
+  app.use("/api/v1/notifications", notificationRouter);
+  app.use("/api/v1/feedback", feedbackRouter);
+  app.use("/api/v1/account", accountRouter);
+  app.use("/api/v1/parks/:parkSlug/feedback", parkFeedbackRouter);
   app.use("/api/v1/auth/google", googleRouter);
   app.get("/api/v1/auth/providers", (_req, res) => res.json({ google: googleEnabled() }));
   app.use("/api/v1/auth", authRouter);

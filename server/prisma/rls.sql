@@ -67,3 +67,11 @@ REVOKE DELETE ON "ReconciliationRun", "ReconciliationItem" FROM tpms_app;
 
 -- PaymentEvent is append-only except for the processing marker (payload stays immutable).
 GRANT UPDATE ("processedAt") ON "PaymentEvent" TO tpms_app;
+
+-- Notifications (per-user, app-scoped) and feedback (tenant-scoped; tenantId NULL = platform-level feedback)
+GRANT SELECT, INSERT, UPDATE, DELETE ON "Notification", "Feedback" TO tpms_app;
+ALTER TABLE "Feedback" ENABLE ROW LEVEL SECURITY; ALTER TABLE "Feedback" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS feedback_tenant ON "Feedback"; DROP POLICY IF EXISTS feedback_insert ON "Feedback"; DROP POLICY IF EXISTS feedback_platform ON "Feedback";
+CREATE POLICY feedback_tenant ON "Feedback" USING ("tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK ("tenantId" = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+CREATE POLICY feedback_insert ON "Feedback" FOR INSERT WITH CHECK (true);
+CREATE POLICY feedback_platform ON "Feedback" USING (current_setting('app.platform', true) = '1') WITH CHECK (current_setting('app.platform', true) = '1');

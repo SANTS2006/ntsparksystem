@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CheckCircle2, Info, Loader2, X, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X, XCircle, type LucideIcon } from "lucide-react";
 
 export const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -10,7 +10,7 @@ const V = { primary: "bg-brand-600 text-white shadow-sm hover:bg-brand-700 focus
 const S = { sm: "h-8 px-3 text-xs", md: "h-10 px-4 text-sm", lg: "h-12 px-6 text-base" };
 export function Button({ variant = "primary", size = "md", loading, icon: Icon, className, children, disabled, type = "button", ...p }: BtnProps) {
   return <button type={type} disabled={disabled || loading} className={cn("inline-flex items-center justify-center gap-2 rounded-[var(--radius-ctl)] font-semibold disabled:opacity-60", V[variant], S[size], className)} {...p}>
-    {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : Icon && <Icon className="h-4 w-4" aria-hidden />}{children}</button>;
+    {loading ? <Spinner size={18} /> : Icon && <Icon className="h-4 w-4" aria-hidden />}{children}</button>;
 }
 
 /* ── Badges ── */
@@ -105,3 +105,10 @@ export function AskHost() {
       <p className="text-sm text-body">{req.message}</p>
       {isText && <textarea autoFocus required aria-label={req.message} value={text} onChange={(e) => setText(e.target.value)} className="mt-3 w-full" />}</form></Modal>;
 }
+
+/* ── Brand mark + logo-based loading indicators ── */
+export const Logo = ({ className, chip }: { className?: string; chip?: boolean }) => <img src="/logo-sm.webp" alt="NTS Transport Park Platform" width="140" height="70" decoding="async" className={cn("object-contain", chip && "logo-chip p-1", className)} />;
+/** Pulsing logo: used inside buttons (size ≈ 18), components, tables and pages. */
+export const Spinner = ({ size = 20, className }: { size?: number; className?: string }) => <span role="status" aria-label="Loading" className={cn("inline-grid place-items-center", className)}><img src="/logo-sm.webp" alt="" width={size * 2} height={size} style={{ width: size * 2, height: size }} className="logo-pulse logo-chip object-contain" /></span>;
+export const Loading = ({ label = "Loading…", className }: { label?: string; className?: string }) => <div role="status" aria-live="polite" className={cn("grid place-items-center gap-3 py-12 text-sm text-muted", className)}><Spinner size={34} /><span>{label}</span></div>;
+export const PageLoader = () => <div className="grid min-h-[60vh] place-items-center"><Loading /></div>;

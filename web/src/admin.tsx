@@ -1,4 +1,8 @@
+import { Loading } from "./ui/kit";
 import { useEffect, useRef, useState } from "react";
+import { AuthLayout } from "./ui/Auth";
+import { Button, InlineAlert } from "./ui/kit";
+import { PasswordField, TextField } from "./ui/forms";
 import { ask, askText } from "./ui/kit";
 import { Link, NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,51 +10,59 @@ import { api, setCsrf } from "./api";
 import { fmt } from "./money";
 import { DataTable } from "./ui/DataTable";
 import { Shell } from "./layout/Shell";
-import { Skeleton, StatCard, PageHeader } from "./ui/kit";
-import { Banknote, Building2, DatabaseBackup, LayoutDashboard, Mail, Plug, Scale, ScrollText, ShieldCheck, UserCog, Users2, Building, Wallet2, CalendarCheck, Undo2, Ticket } from "lucide-react";
+import { Skeleton, StatCard, PageHeader, Modal, ConfirmDialog, StatusBadge, Badge, useToast } from "./ui/kit";
+import { FormSection, Select } from "./ui/forms";
+import { Banknote, Building2, DatabaseBackup, LayoutDashboard, Mail, Plug, Scale, ScrollText, ShieldCheck, UserCog, Users2, Building, Plus, MessageSquareHeart, Bell, Wallet2, CalendarCheck, Undo2, Ticket } from "lucide-react";
 
-const card = "mx-auto mt-16 grid max-w-sm animate-fade-up gap-4 rounded-2xl border border-line bg-white p-8 shadow-[var(--shadow-pop)]";
+const card = "grid gap-4";
 const inp = "w-full";
-const btn = "h-11 rounded-[10px] bg-brand-600 px-4 font-semibold text-white hover:bg-brand-700 disabled:opacity-60";
+const btn = "inline-flex h-11 items-center justify-center rounded-[10px] bg-brand-600 px-4 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60";
 const useA = () => { const { code } = useParams(); return { code: code!, p: (path: string) => `/platform-admin/${code}${path}` }; };
 
 // ───── Login (password + authenticator code OR recovery code) ─────
 export function AdminLogin() {
   const { code, p } = useA(); const nav = useNavigate();
-  const [f, setF] = useState({ email: "", password: "", totp: "", recoveryCode: "" }); const [useRec, setUseRec] = useState(false); const [msg, setMsg] = useState("");
-  const m = useMutation({ mutationFn: () => api<{ csrfToken: string }>(p("/login"), { method: "POST", body: JSON.stringify({ email: f.email, password: f.password, ...(useRec ? (f.recoveryCode ? { recoveryCode: f.recoveryCode } : {}) : (f.totp ? { totp: f.totp } : {})) }) }),
-    onSuccess: (r) => { setCsrf(r.csrfToken); nav(`/${code}/dashboard`); }, onError: () => setMsg("Invalid credentials or expired access link.") });
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); setMsg(""); m.mutate(); }} className={card}>
-      <h1 className="text-xl font-bold">Platform access</h1>
-      <input required type="email" placeholder="Email" autoComplete="username" className={inp} onChange={(e) => setF({ ...f, email: e.target.value })} />
-      <input required type="password" placeholder="Password" autoComplete="current-password" className={inp} onChange={(e) => setF({ ...f, password: e.target.value })} />
-      {useRec ? <input placeholder="Recovery code (XXXXX-XXXXX)" className={inp} onChange={(e) => setF({ ...f, recoveryCode: e.target.value })} />
-        : <input inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="Authenticator code (blank if MFA is off)" className={inp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
-      <button className={btn} disabled={m.isPending}>Sign in</button>
-      <button type="button" className="text-left text-sm font-medium text-brand-600 hover:underline" onClick={() => setUseRec(!useRec)}>{useRec ? "Use authenticator code" : "Use a recovery code"}</button>
-      <p className="text-sm"><Link className="font-medium text-brand-600 hover:underline" to={`/${code}/forgot`}>Forgot password</Link> · <Link className="font-medium text-brand-600 hover:underline" to={`/${code}/accept-invite`}>Accept invitation</Link></p>
-      {msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}
-    </form>);
+  const [f, setF] = useState({ email: "", password: "", totp: "", recoveryCode: "" }); const [step, setStep] = useState<"creds" | "code">("creds"); const [useRec, setUseRec] = useState(false); const [msg, setMsg] = useState("");
+  const done = (r: { csrfToken: string }) => { setCsrf(r.csrfToken); nav(`/${code}/dashboard`); };
+  const body = (withFactor: boolean) => JSON.stringify({ email: f.email, password: f.password, ...(withFactor ? (useRec ? { recoveryCode: f.recoveryCode } : { totp: f.totp }) : {}) });
+  const login = useMutation({ mutationFn: () => api<{ csrfToken: string }>(p("/login"), { method: "POST", body: body(step === "code") }), onSuccess: done, onError: () => setMsg(step === "code" ? "That code is not valid. Check your authenticator app and try again." : "Invalid credentials or expired access link.") });
+  const check = useMutation({ mutationFn: () => api<{ mfaRequired: boolean }>(p("/login/check"), { method: "POST", body: body(false) }), onSuccess: (r) => (r.mfaRequired ? setStep("code") : login.mutate()), onError: () => setMsg("Invalid credentials or expired access link.") });
+  return step === "creds" ? (
+    <AuthLayout title="Platform sign in" subtitle="Step 1 of 2 · enter your administrator email and password.">
+      <form onSubmit={(e) => { e.preventDefault(); setMsg(""); check.mutate(); }} className="grid gap-5">
+        <TextField required type="email" label="Email" placeholder="you@company.com" autoComplete="username" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <PasswordField required label="Password" placeholder="Your password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        {msg && <InlineAlert tone="danger">{msg}</InlineAlert>}
+        <Button type="submit" size="lg" loading={check.isPending || login.isPending}>Continue</Button>
+        <p className="text-center text-sm"><Link className="font-medium text-brand-600" to={`/${code}/forgot`}>Forgot password</Link> · <Link className="font-medium text-brand-600" to={`/${code}/accept-invite`}>Accept invitation</Link></p>
+      </form></AuthLayout>) : (
+    <AuthLayout title="Two-step verification" subtitle="Step 2 of 2 · enter the 6-digit code from your authenticator app.">
+      <form onSubmit={(e) => { e.preventDefault(); setMsg(""); login.mutate(); }} className="grid gap-5">
+        {useRec ? <TextField required autoFocus label="Recovery code" placeholder="XXXXX-XXXXX" value={f.recoveryCode} onChange={(e) => setF({ ...f, recoveryCode: e.target.value })} />
+          : <TextField required autoFocus label="Authenticator code" inputMode="numeric" pattern="\\d{6}" maxLength={6} placeholder="123456" autoComplete="one-time-code" title="Enter the 6 digits shown in your app" value={f.totp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
+        {msg && <InlineAlert tone="danger">{msg}</InlineAlert>}
+        <Button type="submit" size="lg" loading={login.isPending}>Verify and sign in</Button>
+        <div className="flex justify-between text-sm"><button type="button" className="font-medium text-brand-600" onClick={() => { setUseRec(!useRec); setMsg(""); }}>{useRec ? "Use authenticator code" : "Use a recovery code"}</button><button type="button" className="font-medium text-brand-600" onClick={() => { setStep("creds"); setMsg(""); }}>Back</button></div>
+      </form></AuthLayout>);
 }
 
 // ───── Public-within-route pages ─────
 export function AdminForgot() {
   const { code, p } = useA(); const [email, setEmail] = useState(""); const [sent, setSent] = useState(false);
   const m = useMutation({ mutationFn: () => api(p("/forgot"), { method: "POST", body: JSON.stringify({ email }) }), onSuccess: () => setSent(true) });
-  if (sent) return <div className={card}><p>If the account exists, a reset token was emailed (valid 15 minutes).</p><Link className="font-medium text-brand-600 hover:underline" to={`/${code}/reset`}>Enter token</Link></div>;
+  if (sent) return <div className={card}><p>If the account exists, a reset token was emailed (valid 15 minutes).</p><Link className="font-medium text-brand-600" to={`/${code}/reset`}>Enter token</Link></div>;
   return <form className={card} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}><h1 className="text-xl font-bold">Reset password</h1><input required type="email" placeholder="Email" className={inp} onChange={(e) => setEmail(e.target.value)} /><button className={btn}>Email me a token</button></form>;
 }
 export function AdminReset() {
   const { code, p } = useA(); const [f, setF] = useState({ token: "", password: "", totp: "", recoveryCode: "" }); const [rec, setRec] = useState(false); const [msg, setMsg] = useState(""); const [ok, setOk] = useState(false);
   const m = useMutation({ mutationFn: () => api(p("/reset"), { method: "POST", body: JSON.stringify({ token: f.token, password: f.password, ...(rec ? { recoveryCode: f.recoveryCode } : { totp: f.totp }) }) }), onSuccess: () => setOk(true), onError: () => setMsg("Invalid or expired details.") });
-  if (ok) return <div className={card}><p>Password changed. All sessions were signed out.</p><Link className="font-medium text-brand-600 hover:underline" to={`/${code}/login`}>Sign in</Link></div>;
+  if (ok) return <div className={card}><p>Password changed. All sessions were signed out.</p><Link className="font-medium text-brand-600" to={`/${code}/login`}>Sign in</Link></div>;
   return (
     <form className={card} onSubmit={(e) => { e.preventDefault(); setMsg(""); m.mutate(); }}><h1 className="text-xl font-bold">Choose a new password</h1>
       <input required placeholder="Reset token from email" className={inp} onChange={(e) => setF({ ...f, token: e.target.value.trim() })} />
       <input required type="password" minLength={12} autoComplete="new-password" placeholder="New password (min 12)" className={inp} onChange={(e) => setF({ ...f, password: e.target.value })} />
       {rec ? <input required placeholder="Recovery code" className={inp} onChange={(e) => setF({ ...f, recoveryCode: e.target.value })} /> : <input required inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="Authenticator code" className={inp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
-      <button type="button" className="text-left text-sm font-medium text-brand-600 hover:underline" onClick={() => setRec(!rec)}>{rec ? "Use authenticator code" : "Use a recovery code"}</button>
+      <button type="button" className="text-left text-sm font-medium text-brand-600" onClick={() => setRec(!rec)}>{rec ? "Use authenticator code" : "Use a recovery code"}</button>
       <button className={btn} disabled={m.isPending}>Change password</button>{msg && <p role="alert" className="text-sm text-red-600">{msg}</p>}</form>);
 }
 export function AcceptInvite() {
@@ -85,11 +97,11 @@ export function AdminShell() {
     return () => { ev.forEach((e) => window.removeEventListener(e, reset)); window.clearTimeout(timer.current); };
   }, [ready]);
   const stats = useQuery({ queryKey: ["adm", "stats", ""], queryFn: () => api<Record<string, any>>(p("/stats")), retry: false, enabled: ready });
-  if (!ready) return <div className="grid h-screen place-items-center"><Skeleton className="h-10 w-48" /></div>;
-  const I = [["dashboard", "Dashboard", LayoutDashboard, "Overview"], ["parks", "Parks", Building2, "Platform"], ["admins", "Administrators", UserCog, "Platform"], ["users", "Users", Users2, "Platform"], ["transactions", "Transactions", Banknote, "Finance"], ["audit", "Audit log", ScrollText, "Security"], ["settings", "Integrations", Plug, "Platform"], ["legal", "Legal pages", Scale, "Content"], ["messages", "Messages", Mail, "Content"], ["backups", "Backups", DatabaseBackup, "Security"], ["security", "My security", ShieldCheck, "Security"]] as const;
+  if (!ready) return <div className="grid h-screen place-items-center"><Loading /></div>;
+  const I = [["dashboard", "Dashboard", LayoutDashboard, "Overview"], ["parks", "Parks", Building2, "Platform"], ["admins", "Administrators", UserCog, "Platform"], ["users", "Users", Users2, "Platform"], ["transactions", "Transactions", Banknote, "Finance"], ["audit", "Audit log", ScrollText, "Security"], ["settings", "Integrations", Plug, "Platform"], ["legal", "Legal pages", Scale, "Content"], ["messages", "Messages", Mail, "Content"], ["backups", "Backups", DatabaseBackup, "Security"], ["security", "My security", ShieldCheck, "Security"], ["feedback", "Feedback", MessageSquareHeart, "Content"], ["notifications", "Notifications", Bell, "Overview"]] as const;
   const order = ["Overview", "Platform", "Finance", "Content", "Security"];
   const groups = order.map((t) => ({ title: t === "Overview" ? undefined : t, items: I.filter((x) => x[3] === t).map(([to, label, icon]) => ({ to: `/${code}/${to}`, label, icon })) }));
-  return <Shell alerts={Number(stats.data?.pendingRefunds) > 0 ? [{ text: `${stats.data?.pendingRefunds} refund(s) awaiting payout`, to: `/${code}/transactions` }] : stats.data ? [] : undefined} brand="Platform admin" tag="Restricted area" groups={groups} user={{ name: who?.fullName ?? "", role: (who?.role ?? "").replace(/_/g, " ") }} crumbRoot={{ label: "Platform", to: `/${code}/dashboard` }}
+  return <Shell notifBase={p("/notifications")} notifPage={`/${code}/notifications`} alerts={Number(stats.data?.pendingRefunds) > 0 ? [{ text: `${stats.data?.pendingRefunds} refund(s) awaiting payout`, to: `/${code}/transactions` }] : stats.data ? [] : undefined} brand="Platform admin" tag="Restricted area" groups={groups} user={{ name: who?.fullName ?? "", role: (who?.role ?? "").replace(/_/g, " ") }} crumbRoot={{ label: "Platform", to: `/${code}/dashboard` }}
     onLogout={() => api(p("/logout"), { method: "POST" }).catch(() => null).finally(leave)} profileLinks={[{ label: "My security", icon: ShieldCheck, to: `/${code}/security` }]} />;
 }
 
@@ -113,27 +125,48 @@ export function Dashboard() {
 }
 
 export function Parks() {
-  const { p } = useA(); const qc = useQueryClient(); const q = useAdminQuery<any[]>("parks", "/parks"); const [f, setF] = useState({ name: "", slug: "" }); const [err, setErr] = useState("");
-  const done = () => { setErr(""); qc.invalidateQueries({ queryKey: ["adm", "parks"] }); };
-  const add = useMutation({ mutationFn: () => api(p("/parks"), { method: "POST", body: JSON.stringify(f) }), onSuccess: () => { setF({ name: "", slug: "" }); done(); }, onError: (e: any) => setErr(e.status === 409 ? "Slug already in use" : e.status === 403 ? "Not permitted" : "Check the name and slug (lowercase, hyphens)") });
-  const st = useMutation({ mutationFn: (a: { id: string; status: string }) => api(p(`/parks/${a.id}/status`), { method: "POST", body: JSON.stringify({ status: a.status }) }), onSuccess: done, onError: () => setErr("Not permitted") });
+  const { p } = useA(); const qc = useQueryClient(); const toast = useToast(); const q = useAdminQuery<any[]>("parks", "/parks");
+  const blank = { name: "", slug: "", adminName: "", adminEmail: "", adminPhone: "", country: "SL" }; const [f, setF] = useState(blank); const [open, setOpen] = useState(false); const [err, setErr] = useState("");
+  const [target, setTarget] = useState<{ id: string; name: string; status: string } | null>(null);
+  const done = () => qc.invalidateQueries({ queryKey: ["adm", "parks"] });
+  const add = useMutation({ mutationFn: () => api(p("/parks"), { method: "POST", body: JSON.stringify({ ...f, adminPhone: f.adminPhone || undefined }) }), onSuccess: () => { toast.success("Park created. The administrator was emailed a link to set their password and open their workspace."); setOpen(false); setF(blank); setErr(""); done(); }, onError: (e: any) => setErr(e.status === 409 ? "That slug or administrator account cannot be used" : e.status === 403 ? "Not permitted" : e.message || "Check the details") });
+  const st = useMutation({ mutationFn: (a: { id: string; status: string }) => api(p(`/parks/${a.id}/status`), { method: "POST", body: JSON.stringify({ status: a.status }) }), onSuccess: () => { toast.success("Park status updated"); setTarget(null); done(); }, onError: () => toast.error("Not permitted") });
   if (q.isError) return <Denied />;
-  return (<div className="grid gap-3">
-    <form className="flex flex-wrap gap-2 rounded-xl bg-white p-3 shadow-sm" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}><input required placeholder="Park name" className={inp} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><input required placeholder="slug-e.g. bo-transport-park" pattern="[a-z0-9]+(-[a-z0-9]+)*" className={inp} value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} /><button className={btn + " px-4"}>Create park</button></form>
-    {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
-    <Table head={["Park", "Login route", "Status", ""]} rows={(q.data ?? []).map((t) => [t.name, `/${t.slug}/login`, t.status, <span className="space-x-1">{["ACTIVE", "SUSPENDED", "INACTIVE"].filter((s) => s !== t.status).map((s) => <button key={s} className="rounded border px-2" onClick={async () => (await ask(`Set ${t.name} to ${s}?`)) && st.mutate({ id: t.id, status: s })}>{s.toLowerCase()}</button>)}</span>])} /></div>);
+  const slugify = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return <>
+    <PageHeader title="Parks" description="Every transport park on the platform, and who administers it." actions={<Button icon={Plus} onClick={() => { setErr(""); setOpen(true); }}>Add park</Button>} />
+    <DataTable title="Parks" rows={q.data} loading={q.isLoading} rowKey={(t) => t.id} filters={[{ label: "Status", get: (t) => t.status }]} empty={{ title: "No parks yet", action: <Button icon={Plus} onClick={() => setOpen(true)}>Add the first park</Button> }}
+      cols={[{ key: "name", header: "Park", sort: (t) => t.name, render: (t) => <span className="font-semibold text-ink">{t.name}</span> }, { key: "slug", header: "Workspace link", text: (t) => `/park/${t.slug}`, render: (t) => <code className="text-xs text-muted">/park/{t.slug}</code> },
+        { key: "status", header: "Status", text: (t) => t.status, render: (t) => <StatusBadge status={t.status} /> }, { key: "createdAt", header: "Created", sort: (t) => t.createdAt, text: (t) => new Date(t.createdAt).toLocaleDateString() }]}
+      actions={(t) => <span className="inline-flex gap-1.5">{["ACTIVE", "SUSPENDED", "INACTIVE"].filter((s) => s !== t.status).map((s) => <Button key={s} size="sm" variant="secondary" onClick={() => setTarget({ id: t.id, name: t.name, status: s })}>{s.charAt(0) + s.slice(1).toLowerCase()}</Button>)}</span>} />
+    <Modal open={open} onClose={() => setOpen(false)} size="lg" title="Add a transport park" footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button form="park-form" type="submit" loading={add.isPending}>Create park & invite administrator</Button></>}>
+      <form id="park-form" className="grid gap-6" onSubmit={(e) => { e.preventDefault(); setErr(""); add.mutate(); }}>
+        <FormSection title="Park" description="How the park appears across the platform."><TextField required minLength={2} label="Park name" placeholder="Bo Transport Park" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value, slug: f.slug === slugify(f.name) || !f.slug ? slugify(e.target.value) : f.slug })} />
+          <TextField required label="Workspace slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters, numbers and hyphens" hint={`Workspace link: /park/${f.slug || "your-park"}`} value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value })} /></FormSection>
+        <FormSection title="Park administrator" description="Oversees all operations at this park. They get an email to set a password — no password is ever emailed."><TextField required minLength={2} label="Full name" value={f.adminName} onChange={(e) => setF({ ...f, adminName: e.target.value })} />
+          <TextField required type="email" label="Email address" autoComplete="off" value={f.adminEmail} onChange={(e) => setF({ ...f, adminEmail: e.target.value })} />
+          <TextField label="Phone number (optional)" type="tel" placeholder="076 000000" hint="Local format for the country below" value={f.adminPhone} onChange={(e) => setF({ ...f, adminPhone: e.target.value })} />
+          <Select label="Phone country" value={f.country} onChange={(v) => setF({ ...f, country: v })} options={[["SL", "Sierra Leone"], ["GN", "Guinea"], ["LR", "Liberia"], ["GH", "Ghana"], ["NG", "Nigeria"], ["GB", "United Kingdom"]].map(([value, label]) => ({ value, label }))} /></FormSection>
+        {err && <InlineAlert tone="danger">{err}</InlineAlert>}</form></Modal>
+    <ConfirmDialog open={!!target} danger={target?.status !== "ACTIVE"} title="Change park status" message={`Set ${target?.name} to ${target?.status.toLowerCase()}?${target?.status === "ACTIVE" ? "" : " Staff will lose access while it is not active."}`} confirmLabel="Change status" loading={st.isPending} onClose={() => setTarget(null)} onConfirm={() => target && st.mutate({ id: target.id, status: target.status })} />
+  </>;
 }
 
 export function Admins() {
-  const { p } = useA(); const qc = useQueryClient(); const q = useAdminQuery<any[]>("admins", "/admins"); const [f, setF] = useState({ fullName: "", email: "", role: "PLATFORM_ADMIN" }); const [msg, setMsg] = useState("");
-  const inv = useMutation({ mutationFn: () => api(p("/admins"), { method: "POST", body: JSON.stringify(f) }), onSuccess: () => { setMsg("Invitation emailed (valid 24h)."); qc.invalidateQueries({ queryKey: ["adm", "admins"] }); }, onError: (e: any) => setMsg(e.status === 403 ? "Only a super administrator can invite." : e.status === 409 ? "That email already has an account." : "Check the details.") });
-  const sus = useMutation({ mutationFn: (id: string) => api(p(`/admins/${id}/suspend`), { method: "POST" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["adm", "admins"] }), onError: () => setMsg("Not permitted") });
+  const { p } = useA(); const qc = useQueryClient(); const toast = useToast(); const q = useAdminQuery<any[]>("admins", "/admins"); const [f, setF] = useState({ fullName: "", email: "", role: "PLATFORM_ADMIN" }); const [open, setOpen] = useState(false); const [err, setErr] = useState(""); const [sel, setSel] = useState<any | null>(null);
+  const inv = useMutation({ mutationFn: () => api(p("/admins"), { method: "POST", body: JSON.stringify(f) }), onSuccess: () => { toast.success("Invitation emailed (valid 24 hours)"); setOpen(false); setF({ fullName: "", email: "", role: "PLATFORM_ADMIN" }); qc.invalidateQueries({ queryKey: ["adm", "admins"] }); }, onError: (e: any) => setErr(e.status === 403 ? "Only a super administrator can invite." : e.status === 409 ? "That email already has an account." : "Check the details.") });
+  const sus = useMutation({ mutationFn: (id: string) => api(p(`/admins/${id}/suspend`), { method: "POST" }), onSuccess: () => { toast.success("Administrator suspended"); setSel(null); qc.invalidateQueries({ queryKey: ["adm", "admins"] }); }, onError: () => toast.error("Not permitted") });
   if (q.isError) return <Denied />;
-  return (<div className="grid gap-3">
-    <form className="flex flex-wrap gap-2 rounded-xl bg-white p-3 shadow-sm" onSubmit={(e) => { e.preventDefault(); setMsg(""); inv.mutate(); }}><input required placeholder="Full name" className={inp} onChange={(e) => setF({ ...f, fullName: e.target.value })} /><input required type="email" placeholder="Email" className={inp} onChange={(e) => setF({ ...f, email: e.target.value })} />
-      <select aria-label="Role" className={inp} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{["PLATFORM_ADMIN", "FINANCE", "SUPPORT", "AUDITOR"].map((r) => <option key={r}>{r}</option>)}</select><button className={btn + " px-4"}>Invite</button></form>
-    {msg && <p role="status" className="text-sm">{msg}</p>}
-    <Table head={["Name", "Email", "Role", "Status", "MFA", ""]} rows={(q.data ?? []).map((a) => [a.fullName, a.email, a.role, a.status, a.mfa ? "On" : "Off", a.role !== "SUPER_ADMIN" && a.status === "ACTIVE" ? <button className="rounded border border-red-300 px-2 text-red-700" onClick={async () => (await ask("Suspend this administrator and end their sessions?")) && sus.mutate(a.id)}>Suspend</button> : ""])} /></div>);
+  return <>
+    <PageHeader title="Administrators" description="Platform staff with access to this console." actions={<Button icon={Plus} onClick={() => { setErr(""); setOpen(true); }}>Invite administrator</Button>} />
+    <DataTable title="Administrators" rows={q.data} loading={q.isLoading} rowKey={(a) => a.id ?? a.email} filters={[{ label: "Role", get: (a) => a.role }, { label: "Status", get: (a) => a.status }]}
+      cols={[{ key: "fullName", header: "Name", sort: (a) => a.fullName, render: (a) => <span className="font-semibold text-ink">{a.fullName}</span> }, { key: "email", header: "Email" }, { key: "role", header: "Role", text: (a) => a.role.replace(/_/g, " ") }, { key: "status", header: "Status", render: (a) => <StatusBadge status={a.status} /> }, { key: "mfa", header: "2-step", text: (a) => (a.mfa ? "On" : "Off"), render: (a) => <Badge tone={a.mfa ? "ok" : "warn"} dot>{a.mfa ? "On" : "Off"}</Badge> }]}
+      actions={(a) => a.role !== "SUPER_ADMIN" && a.status === "ACTIVE" ? <Button size="sm" variant="secondary" className="text-danger!" onClick={() => setSel(a)}>Suspend</Button> : null} />
+    <Modal open={open} onClose={() => setOpen(false)} title="Invite an administrator" size="sm" footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button form="adm-form" type="submit" loading={inv.isPending}>Send invitation</Button></>}>
+      <form id="adm-form" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); setErr(""); inv.mutate(); }}><TextField required minLength={2} label="Full name" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /><TextField required type="email" label="Email address" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <Select label="Role" value={f.role} onChange={(v) => setF({ ...f, role: v })} options={["PLATFORM_ADMIN", "FINANCE", "SUPPORT", "AUDITOR"].map((r) => ({ value: r, label: r.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) }))} />{err && <InlineAlert tone="danger">{err}</InlineAlert>}</form></Modal>
+    <ConfirmDialog open={!!sel} danger title="Suspend administrator" message={`Suspend ${sel?.fullName} and end all their sessions?`} confirmLabel="Suspend" loading={sus.isPending} onClose={() => setSel(null)} onConfirm={() => sus.mutate(sel.id)} />
+  </>;
 }
 
 export function Users() {
@@ -177,7 +210,7 @@ export function AdminSecurity() {
           <p className="text-sm text-amber-700">Turning this off lowers the protection of an account with platform-wide access.</p>
           <input required type="password" placeholder="Current password" autoComplete="current-password" className={inp} onChange={(e) => setF({ ...f, password: e.target.value })} />
           {useRec ? <input required placeholder="Recovery code" className={inp} onChange={(e) => setF({ ...f, recoveryCode: e.target.value })} /> : <input required inputMode="numeric" pattern="\d{6}" maxLength={6} placeholder="Authenticator code" className={inp} onChange={(e) => setF({ ...f, totp: e.target.value })} />}
-          <button type="button" className="text-left text-sm font-medium text-brand-600 hover:underline" onClick={() => setUseRec(!useRec)}>{useRec ? "Use authenticator code" : "Use a recovery code"}</button>
+          <button type="button" className="text-left text-sm font-medium text-brand-600" onClick={() => setUseRec(!useRec)}>{useRec ? "Use authenticator code" : "Use a recovery code"}</button>
           <button className="rounded border border-red-300 p-2 text-red-700" disabled={off.isPending}>Turn off two-step verification</button></form>
       ) : setup ? (
         <form className="grid gap-2" onSubmit={(e) => { e.preventDefault(); setMsg(""); verify.mutate(); }}><p className="text-sm">Add this key to an authenticator app and enter the code.</p><code className="break-all rounded bg-slate-100 p-2 text-xs">{setup.secret}</code>
@@ -209,7 +242,7 @@ export function Messages() {
     <div className="grid gap-3"><div className="flex gap-2">{["NEW", "READ", "RESOLVED"].map((s) => <button key={s} className={`rounded border px-3 py-1 ${st === s ? "bg-[#1d4ed8] text-white" : ""}`} onClick={() => setSt(s)}>{s}</button>)}</div>
       {q.data?.map((m) => <article key={m.id} className="rounded-xl bg-white p-3 shadow-sm"><div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{m.subject} <span className="rounded bg-slate-100 px-2 text-xs">{m.category}</span></h3><span className="text-xs text-slate-500">{new Date(m.createdAt).toLocaleString()}</span></div>
         <p className="text-sm text-slate-600">{m.name} · {m.email}{m.phone ? ` · ${m.phone}` : ""} · {m.country}</p><p className="mt-2 whitespace-pre-wrap text-sm">{m.message}</p>
-        {m.attachment && <a className="mt-1 inline-block text-sm font-medium text-brand-600 hover:underline" href={`/api/v1/platform-admin/${code}/messages/${m.id}/attachment`}>Download attachment ({Math.ceil(m.attachment.size / 1024)} KB)</a>}
+        {m.attachment && <a className="mt-1 inline-block text-sm font-medium text-brand-600" href={`/api/v1/platform-admin/${code}/messages/${m.id}/attachment`}>Download attachment ({Math.ceil(m.attachment.size / 1024)} KB)</a>}
         {m.replies?.map((r: any) => <p key={r.id} className="mt-2 rounded bg-blue-50 p-2 text-sm"><b>Reply{r.delivery === "FAILED" ? " (email failed)" : ""}:</b> {r.body}</p>)}
         <ReplyBox id={m.id} />
         <div className="mt-2 space-x-2">{["READ", "RESOLVED"].filter((s) => s !== m.status).map((s) => <button key={s} className="rounded border px-2 text-sm" onClick={() => mark.mutate({ id: m.id, status: s })}>Mark {s.toLowerCase()}</button>)}</div></article>)}

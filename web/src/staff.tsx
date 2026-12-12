@@ -1,33 +1,38 @@
 import { useState } from "react";
-import { ask, askText } from "./ui/kit";
-import { InlineAlert } from "./ui/kit";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { api } from "./api";
+import { Button, InlineAlert, Modal, PageHeader, StatusBadge, ask, useToast } from "./ui/kit";
+import { Select, TextField, PhoneField } from "./ui/forms";
+import { DataTable } from "./ui/DataTable";
 
-const ROLES = ["PARK_ADMIN", "MANAGER", "CASHIER", "BOOKING_OFFICER", "FLEET_MANAGER", "MANIFEST_OFFICER", "DRIVER", "CONDUCTOR", "ACCOUNTANT", "SUPPORT_STAFF"];
+const ROLES: [string, string][] = [["PARK_ADMIN", "Park administrator (owner only)"], ["MANAGER", "Manager — oversees operations"], ["FLEET_MANAGER", "Fleet manager — vehicles"], ["MANIFEST_OFFICER", "Manifest officer — manifests & cargo"], ["BOOKING_OFFICER", "Booking officer"], ["CASHIER", "Cashier"], ["DRIVER", "Driver"], ["CONDUCTOR", "Conductor"], ["ACCOUNTANT", "Accountant"], ["SUPPORT_STAFF", "Support staff"]];
+const nice = (r: string) => r.replace(/_/g, " ").toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 type S = { userId: string; name: string; email?: string; phone?: string; role: string; membership: string; account: string };
 
 export function StaffAdmin() {
-  const { slug } = useParams(); const qc = useQueryClient();
-  const [f, setF] = useState({ fullName: "", role: "CASHIER", email: "", phone: "" }); const [msg, setMsg] = useState("");
+  const { slug } = useParams(); const qc = useQueryClient(); const toast = useToast();
+  const blank = { fullName: "", role: "MANAGER", email: "", phone: "" }; const [f, setF] = useState(blank); const [open, setOpen] = useState(false); const [err, setErr] = useState("");
   const list = useQuery({ queryKey: ["staff", slug], queryFn: () => api<S[]>(`/parks/${slug}/staff`) });
   const add = useMutation({ mutationFn: () => api<{ activationSent: boolean }>(`/parks/${slug}/staff`, { method: "POST", body: JSON.stringify({ ...f, email: f.email || undefined, phone: f.phone || undefined }) }),
-    onSuccess: (r) => { setMsg(r.activationSent ? "Activation link sent." : "Existing user added to this park."); qc.invalidateQueries({ queryKey: ["staff", slug] }); }, onError: (e: any) => setMsg(e.message) });
-  const suspend = useMutation({ mutationFn: (id: string) => api(`/parks/${slug}/staff/${id}/suspend`, { method: "POST" }), onSuccess: () => qc.invalidateQueries({ queryKey: ["staff", slug] }), onError: (e: any) => setMsg(e.message) });
-  const resend = useMutation({ mutationFn: (id: string) => api(`/parks/${slug}/staff/${id}/resend-activation`, { method: "POST" }), onSuccess: () => setMsg("Activation link re-sent."), onError: (e: any) => setMsg(e.message) });
+    onSuccess: (r) => { toast.success(r.activationSent ? "Invitation sent: they will receive their login email, role and workspace link." : "Existing user added with the new role and notified."); setOpen(false); setF(blank); setErr(""); qc.invalidateQueries({ queryKey: ["staff", slug] }); }, onError: (e: any) => setErr(e.message) });
+  const suspend = useMutation({ mutationFn: (id: string) => api(`/parks/${slug}/staff/${id}/suspend`, { method: "POST" }), onSuccess: () => { toast.success("Access suspended"); qc.invalidateQueries({ queryKey: ["staff", slug] }); }, onError: (e: any) => toast.error(e.message) });
+  const resend = useMutation({ mutationFn: (id: string) => api(`/parks/${slug}/staff/${id}/resend-activation`, { method: "POST" }), onSuccess: () => toast.success("Invitation re-sent"), onError: (e: any) => toast.error(e.message) });
   if (list.isError) return <InlineAlert tone="danger">Not available for your role.</InlineAlert>;
-  return (
-    <div className="mx-auto max-w-5xl"><h1 className="text-2xl font-bold text-ink">Staff</h1>
-      <form className="mt-3 grid gap-2 rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:grid-cols-5" onSubmit={(e) => { e.preventDefault(); setMsg(""); add.mutate(); }}>
-        <input required placeholder="Full name" className="" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} />
-        <select aria-label="Role" className="" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>
-        <input type="email" placeholder="Email" className="" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <input type="tel" placeholder="Phone (+232…)" className="" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-        <button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition bg-brand-600 text-white shadow-sm hover:bg-brand-700 disabled:opacity-60" disabled={add.isPending}>Add & invite</button></form>
-      {msg && <p role="status" className="mt-2 text-sm">{msg}</p>}
-      <div className="mt-3 overflow-x-auto rounded-[14px] border border-line bg-white shadow-[var(--shadow-card)]"><table className="w-full text-left text-sm"><thead className="bg-slate-50"><tr>{["Name", "Role", "Contact", "Status", ""].map((h) => <th key={h} className="p-2">{h}</th>)}</tr></thead>
-        <tbody>{list.data?.map((s) => <tr key={s.userId + s.role} className="border-t"><td className="p-2">{s.name}</td><td>{s.role}</td><td>{s.email ?? s.phone}</td><td>{s.membership}{s.account === "PENDING" ? " (invited)" : ""}</td>
-          <td className="space-x-1 p-2"><Link className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition !min-h-9 !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" to={`/park/${slug}/staff/${s.userId}`}>Details</Link>{s.account === "PENDING" && <button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition !min-h-9 !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" onClick={async () => resend.mutate(s.userId)}>Resend</button>}{s.membership === "ACTIVE" && s.role !== "PARK_OWNER" && <button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition border border-red-300 bg-white text-red-700 hover:bg-red-50" onClick={async () => (await ask("Suspend this person's access to the park?")) && suspend.mutate(s.userId)}>Suspend</button>}</td></tr>)}</tbody></table></div>
-    </div>);
+  return <>
+    <PageHeader title="Staff & roles" description="People who run this park: fleet managers add vehicles, manifest officers manage manifests, managers control trips, cashiers sell tickets." actions={<Button icon={Plus} onClick={() => { setErr(""); setOpen(true); }}>Add staff member</Button>} />
+    <DataTable title="Staff" rows={list.data} loading={list.isLoading} rowKey={(s) => s.userId + s.role} filters={[{ label: "Role", get: (s) => nice(s.role) }, { label: "Status", get: (s) => s.membership }]} empty={{ title: "No staff yet", action: <Button icon={Plus} onClick={() => setOpen(true)}>Add the first member</Button> }}
+      cols={[{ key: "name", header: "Name", sort: (s) => s.name, render: (s) => <span className="font-semibold text-ink">{s.name}</span> }, { key: "role", header: "Role", text: (s) => nice(s.role), sort: (s) => s.role },
+        { key: "contact", header: "Contact", text: (s) => s.email ?? s.phone ?? "" }, { key: "membership", header: "Status", text: (s) => s.membership + (s.account === "PENDING" ? " (invited)" : ""), render: (s) => <span className="inline-flex items-center gap-2"><StatusBadge status={s.membership} />{s.account === "PENDING" && <span className="text-xs text-muted">invited</span>}</span> }]}
+      actions={(s) => <span className="inline-flex gap-1.5"><Link to={`/park/${slug}/staff/${s.userId}`}><Button size="sm" variant="secondary">Details</Button></Link>{s.account === "PENDING" && <Button size="sm" variant="secondary" loading={resend.isPending} onClick={() => resend.mutate(s.userId)}>Resend invite</Button>}
+        {s.membership === "ACTIVE" && <Button size="sm" variant="secondary" className="text-danger!" onClick={async () => (await ask("Suspend this person's access to the park?", { title: "Suspend access", confirmLabel: "Suspend" })) && suspend.mutate(s.userId)}>Suspend</Button>}</span>} />
+    <Modal open={open} onClose={() => setOpen(false)} title="Add a staff member" footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button form="staff-form" type="submit" loading={add.isPending}>Add & send invitation</Button></>}>
+      <form id="staff-form" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); setErr(""); if (!f.email && !f.phone) return setErr("Enter an email address or a phone number"); add.mutate(); }}>
+        <TextField required minLength={2} label="Full name" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} />
+        <Select label="Role in this park" value={f.role} onChange={(v) => setF({ ...f, role: v })} options={ROLES.map(([value, label]) => ({ value, label }))} />
+        <div className="grid gap-4 sm:grid-cols-2"><TextField type="email" label="Email address" placeholder="name@example.com" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /><PhoneField label="Phone number" placeholder="+232 76 000000" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
+        <InlineAlert tone="info">They receive an email with their login, their role, a link to set their own password and a link to this park's workspace. Passwords are never sent by email.</InlineAlert>
+        {err && <InlineAlert tone="danger">{err}</InlineAlert>}</form></Modal>
+  </>;
 }

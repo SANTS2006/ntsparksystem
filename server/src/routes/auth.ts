@@ -117,8 +117,9 @@ authRouter.post("/login", limiter(900_000, 30), asyncH(async (req, res) => {
 authRouter.get("/me", requireAuth, asyncH(async (req, res) => {
   const csrfToken = randomToken(16); // rotated on each page load so the SPA can recover its in-memory token after a refresh
   await prisma.session.update({ where: { id: req.auth!.sessionId }, data: { csrfHash: sha256(csrfToken) } });
-  const u = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { id: true, fullName: true, email: true, phoneE164: true, memberships: { where: { status: "ACTIVE" }, select: { role: true, tenant: { select: { slug: true, name: true } } } } } });
-  res.json({ ...u, csrfToken });
+  const u = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { id: true, fullName: true, email: true, phoneE164: true, emailVerified: true, phoneVerified: true, avatarFileId: true, passwordHash: true, memberships: { where: { status: "ACTIVE" }, select: { role: true, tenant: { select: { slug: true, name: true } } } } } });
+  const { avatarFileId, passwordHash, ...rest } = u!;
+  res.json({ ...rest, avatarUrl: avatarFileId ? `/api/v1/account/avatar?v=${avatarFileId}` : null, hasPassword: !!passwordHash, csrfToken });
 }));
 
 authRouter.post("/logout", requireAuth, asyncH(async (req, res) => {

@@ -1,3 +1,4 @@
+import { Loading } from "./ui/kit";
 import { useState } from "react";
 import { Lock, Play, Receipt } from "lucide-react";
 import { Button, Card, ConfirmDialog, InlineAlert, PageHeader, Skeleton } from "./ui/kit";
@@ -45,7 +46,7 @@ export function Pos() {
   });
 
   const [confirmClose, setConfirmClose] = useState(false);
-  if (shift.isLoading) return <div className="grid gap-3"><Skeleton className="h-10 w-64" /><Skeleton className="h-64" /></div>;
+  if (shift.isLoading) return <div className="grid gap-3"><Loading /><Loading /></div>;
   if (shift.isError) return <InlineAlert tone="danger">Please sign in with a staff account.</InlineAlert>;
 
   if (!shift.data) return (
@@ -83,7 +84,7 @@ export function Pos() {
                 <div className="flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3"><span className="text-sm font-medium text-brand-800">Total to collect</span><span className="text-2xl font-bold text-ink">{fmt(net < 0n ? 0n : net, trip.currency)}</span></div>
                 <Checkbox checked={cash} onChange={(e) => setCash(e.target.checked)} label="I have received this cash amount" />
                 {msg && <InlineAlert tone="danger">{msg}</InlineAlert>}
-                <Button type="submit" size="lg" disabled={!cash || net < 0n} loading={sell.isPending} icon={Receipt} className="!bg-emerald-600 hover:!bg-emerald-700">Complete sale &amp; issue tickets</Button></div></Card>
+                <Button type="submit" size="lg" disabled={!cash || net < 0n} loading={sell.isPending} icon={Receipt} className="bg-emerald-600! hover:!bg-emerald-700">Complete sale &amp; issue tickets</Button></div></Card>
           </form>)}
         {msg && !(seats.length > 0 && trip) && <div className="mt-4"><InlineAlert tone="danger">{msg}</InlineAlert></div>}
       </section>
@@ -108,7 +109,7 @@ function ReceiptView({ r, onClose }: { r: Receipt; onClose: () => void }) {
         {r.tickets.map((t) => <p key={t.number}>{t.number} · Seat {t.seat} · {t.passenger}</p>)}<hr className="my-2" />
         <p>Subtotal {fmt(r.grossMinor, r.currency)}</p>{r.discountMinor !== "0" && <p>Discount -{fmt(r.discountMinor, r.currency)}</p>}
         <p className="text-sm font-bold">TOTAL {fmt(r.totalMinor, r.currency)}</p><p>Paid by {r.method} — PAID</p>
-        <div className="mt-3 flex gap-2 print:hidden"><button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition bg-brand-600 text-white shadow-sm hover:bg-brand-700 disabled:opacity-60 flex-1" onClick={() => window.print()}>Print</button><button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition !min-h-9 !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50 flex-1" onClick={onClose}>Done</button></div>
+        <div className="mt-3 flex gap-2 print:hidden"><button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition bg-brand-600 text-white shadow-sm hover:bg-brand-700 disabled:opacity-60 flex-1" onClick={() => window.print()}>Print</button><button className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition min-h-9! !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50 flex-1" onClick={onClose}>Done</button></div>
       </div>
     </div>
   );

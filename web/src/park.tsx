@@ -1,3 +1,4 @@
+import { Loading } from "./ui/kit";
 import { useEffect, useState } from "react";
 import { Banknote, Bus, CalendarClock, ScanLine, Ticket, Users2, Wallet } from "lucide-react";
 import { Button, Card, EmptyState, InlineAlert, PageHeader, Skeleton, StatCard, StatusBadge } from "./ui/kit";
@@ -30,9 +31,9 @@ export function LayoutEditor({ slug, id, locked }: { slug: string; id: string; l
       <div className="mt-2 flex flex-wrap items-end gap-2 text-sm">
         <label>Columns<select className="ml-1" value={l.cols} onChange={(e) => resize(Number(e.target.value), rows)}>{[2, 3, 4, 5, 6].map((n) => <option key={n}>{n}</option>)}</select></label>
         <label>Rows<input type="number" min={1} max={30} className="ml-1 w-16" value={rows} onChange={(e) => resize(l.cols, Math.max(1, Math.min(30, Number(e.target.value) || 1)))} /></label>
-        <button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition !min-h-9 !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" onClick={() => setL(grid(4, Math.ceil(labels.length / 4) || 5))}>4 across</button>
-        <button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition !min-h-9 !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" onClick={() => setL(grid(5, rows, 2))}>2 + aisle + 2</button>
-        <button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition !min-h-9 !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" onClick={() => setL(renumber(l))}>Renumber 1…n</button>
+        <button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition min-h-9! !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" onClick={() => setL(grid(4, Math.ceil(labels.length / 4) || 5))}>4 across</button>
+        <button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition min-h-9! !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" onClick={() => setL(grid(5, rows, 2))}>2 + aisle + 2</button>
+        <button type="button" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition min-h-9! !px-3 border border-line-strong bg-white text-ink hover:bg-slate-50 disabled:opacity-50" onClick={() => setL(renumber(l))}>Renumber 1…n</button>
         <span className="ml-auto font-semibold">{labels.length} seats</span></div>
       <div className="mt-3 grid max-w-md gap-1.5 rounded-lg bg-slate-50 p-3" style={{ gridTemplateColumns: `repeat(${l.cols}, minmax(0, 1fr))` }}>
         {l.cells.map((c, i) => <input key={i} aria-label={`Row ${Math.floor(i / l.cols) + 1}, column ${(i % l.cols) + 1}`} maxLength={4} disabled={locked} value={c ?? ""} placeholder="·" className={`h-10 rounded border text-center text-sm font-semibold uppercase ${c ? "border-blue-300 bg-white" : "border-dashed bg-transparent"}`}
@@ -47,10 +48,10 @@ export function BrandingSettings() {
   const q = useQuery({ queryKey: ["brand", slug], queryFn: () => api<{ id: string; name: string; logoId: string | null; tagline: string | null; brandColor: string | null; contactPhone: string | null; contactEmail: string | null; address: string | null; receiptFooter: string | null; timezone: string }>(`/parks/${slug}/branding`) });
   const [e, setE] = useState<Record<string, string>>({}); const [msg, setMsg] = useState("");
   const save = useMutation({ mutationFn: () => api(`/parks/${slug}/branding`, { method: "PUT", body: JSON.stringify(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v.trim() === "" ? null : v]))) }), onSuccess: () => { setE({}); setMsg("Saved."); qc.invalidateQueries({ queryKey: ["brand", slug] }); }, onError: (x: any) => setMsg(x.message) });
-  if (q.isError) return <InlineAlert tone="danger">Not available for your role.</InlineAlert>; if (!q.data) return <Skeleton className="my-3 h-24" />;
+  if (q.isError) return <InlineAlert tone="danger">Not available for your role.</InlineAlert>; if (!q.data) return <Loading />;
   const d = q.data; const g = (k: keyof typeof d) => e[k] ?? (d[k] as string | null) ?? ""; const set = (k: string) => (ev: React.ChangeEvent<HTMLInputElement>) => setE({ ...e, [k]: ev.target.value });
   return (
-    <div className="mx-auto grid max-w-2xl gap-4 p-4"><div className="flex justify-between"><h1 className="text-2xl font-bold text-ink">Park settings — {d.name}</h1><Link className="font-medium text-brand-600 hover:underline" to={`/park/${slug}`}>← Dashboard</Link></div>
+    <div className="mx-auto grid max-w-2xl gap-4 p-4"><div className="flex justify-between"><h1 className="text-2xl font-bold text-ink">Park settings — {d.name}</h1><Link className="font-medium text-brand-600" to={`/park/${slug}`}>← Dashboard</Link></div>
       <section className="grid gap-2 rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:grid-cols-[120px_1fr]">
         {d.logoId ? <img src={`/api/v1/files/public/${d.logoId}`} alt="Park logo" className="h-28 w-28 rounded object-contain" /> : <div className="grid h-28 w-28 place-items-center rounded bg-slate-100 text-sm text-slate-400">No logo</div>}
         <FileUpload path={`/parks/${slug}/files`} fields={{ purpose: "PARK_LOGO", entityId: d.id }} maxMb={2} accept="image/jpeg,image/png,image/webp" label="Logo (JPG, PNG or WebP, max 2 MB)" onDone={() => qc.invalidateQueries({ queryKey: ["brand", slug] })} /></section>
@@ -90,12 +91,12 @@ export function ParkDashboard() {
           <Card className="lg:col-span-2" title="Departures — next 24 hours" description="Seat fill per trip" pad={false}>
             {L ? <div className="grid gap-3 p-5">{[0, 1, 2].map((n) => <Skeleton key={n} className="h-10" />)}</div> : d && d.trips.length === 0 ? <EmptyState icon={CalendarClock} title="No departures in this window" action={<Link to={`/park/${slug}/trips`}><Button size="sm">Schedule a trip</Button></Link>} /> :
               <ul>{d?.trips.map((t) => <li key={t.id} className="flex flex-wrap items-center gap-4 border-t border-line px-5 py-3 first:border-0 hover:bg-slate-50">
-                <Link className="w-44 font-medium text-brand-600 hover:underline" to={`/park/${slug}/trips/${t.id}/manifest`}>{new Date(t.departsAt).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</Link>
+                <Link className="w-44 font-medium text-brand-600" to={`/park/${slug}/trips/${t.id}/manifest`}>{new Date(t.departsAt).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" })}</Link>
                 <StatusBadge status={t.status} />
                 <div className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={t.taken} aria-valuemax={t.capacity}><div className="h-full rounded-full bg-brand-600 transition-all duration-700" style={{ width: `${t.capacity ? (t.taken / t.capacity) * 100 : 0}%` }} /></div>
                 <span className="w-16 text-right text-sm font-semibold text-ink">{t.taken}/{t.capacity}</span></li>)}</ul>}
           </Card>
-          <Card title="Fleet status" description="Vehicles by state">{L ? <Skeleton className="h-36" /> : d && d.fleet.total === 0 ? <EmptyState icon={Bus} title="No vehicles yet" /> : <Donut data={Object.entries(d?.fleet.byStatus ?? {}).map(([label, value]) => ({ label: label.replace(/_/g, " ").toLowerCase(), value }))} />}</Card>
+          <Card title="Fleet status" description="Vehicles by state">{L ? <Loading /> : d && d.fleet.total === 0 ? <EmptyState icon={Bus} title="No vehicles yet" /> : <Donut data={Object.entries(d?.fleet.byStatus ?? {}).map(([label, value]) => ({ label: label.replace(/_/g, " ").toLowerCase(), value }))} />}</Card>
         </div></>}
     </>);
 }

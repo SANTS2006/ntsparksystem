@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { notify } from "./notify.js";
 import { randomInt } from "node:crypto";
 import { randomToken } from "../crypto.js";
 
@@ -46,6 +47,7 @@ export async function confirmAndIssueTickets(tx: Prisma.TransactionClient, tenan
   if (!seats.length || seats.some((s) => s.holdUntil && s.holdUntil < new Date())) throw new BookingError("HOLD_EXPIRED", "Seat hold expired");
   await tx.tripSeat.updateMany({ where: { tenantId, bookingId }, data: { status: "BOOKED", holdUntil: null } });
   await tx.booking.update({ where: { id: b.id }, data: { status: "CONFIRMED" } });
+  if (b.userId) void notify([b.userId], { kind: "BOOKING", tenantId, title: "Booking confirmed", body: `Your booking ${b.reference} is confirmed. Your tickets are ready.`, link: `/booking/${b.reference}` });
   await tx.ticket.createMany({ data: seats.map((s) => ({ tenantId, bookingId, number: ticketNo(), verifyToken: randomToken(24), passenger: (b.passengers as Record<string, string>)[s.label] ?? "Passenger", seatLabel: s.label })) });
   return tx.ticket.findMany({ where: { tenantId, bookingId } });
 }

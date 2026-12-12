@@ -1,8 +1,11 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
+import { notificationApi, notify } from "../services/notify.js";
+import { shape } from "./feedback.js";
+import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 import argon2 from "argon2";
 import { authenticator } from "otplib";
 import { verifySecondFactor, verifyTotp, generateRecoveryCodes } from "../services/mfa.js";
-import { createAuthToken, consumeAuthToken, peekAuthToken, notifyUser } from "../services/authTokens.js";
+import { createAuthToken, consumeAuthToken, peekAuthToken, notifyUser, link } from "../services/authTokens.js";
 import { sendEmail } from "../services/notify.js";
 import { withPlatform } from "../db.js";
 import { LEGAL_DEFAULTS, LEGAL_SLUGS } from "../services/legalDefaults.js";
@@ -63,6 +66,20 @@ async function revokeAll(sessionId: string, routeCodeId: string) {
 }
 
 scoped.get("/probe", (_req, res) => res.json({ ok: true })); // lets the SPA check the route is live
+
+// Step 1 of 2: password only. Never creates a session; tells the SPA whether to ask for the authenticator code. Shares the lockout counters with /login.
+scoped.post("/login/check", limiter(900_000, 10), asyncH(async (req, res) => {
+  const v = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().max(128) }).parse(req.body);
+  const user = await prisma.user.findUnique({ where: { email: v.email } });
+  const locked = user?.lockedUntil && user.lockedUntil > new Date();
+  const pwOk = !!user?.passwordHash && (await argon2.verify(user.passwordHash, v.password));
+  if (!user || !user.isPlatform || user.status !== "ACTIVE" || locked || !pwOk) {
+    if (user?.isPlatform) await prisma.user.update({ where: { id: user.id }, data: { failedLogins: { increment: 1 }, lockedUntil: user.failedLogins + 1 >= 5 ? new Date(Date.now() + 15 * 60_000) : null } });
+    await audit("platform.login.failed", { ip: req.ip });
+    return res.status(401).json({ error: "Invalid credentials" });
+  }
+  res.json({ mfaRequired: (await verifySecondFactor(user.id)) !== "none" });
+}));
 
 const loginSchema = z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().max(128), totp: z.string().regex(/^\d{6}$/).optional(), recoveryCode: z.string().max(20).optional() });
 scoped.post("/login", limiter(900_000, 10), asyncH(async (req, res) => {
@@ -132,11 +149,39 @@ scoped.get("/parks", adminAuth("park.read"), asyncH(async (_req, res) => {
   res.json(await prisma.tenant.findMany({ select: { id: true, slug: true, name: true, status: true, createdAt: true }, orderBy: { createdAt: "desc" }, take: 200 }));
 }));
 scoped.post("/parks", adminAuth("park.write"), asyncH(async (req, res) => {
-  const v = z.object({ name: z.string().trim().min(2).max(100), slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(60) }).parse(req.body);
-  const t = await prisma.tenant.create({ data: v }).catch(() => null);
+  const v = z.object({ name: z.string().trim().min(2).max(100), slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(60),
+    adminName: z.string().trim().min(2).max(100), adminEmail: z.string().trim().toLowerCase().email(), adminPhone: z.string().trim().max(20).optional(), country: z.string().length(2).toUpperCase().default("SL") }).parse(req.body);
+  const phone = v.adminPhone ? parsePhoneNumberFromString(v.adminPhone, v.country as CountryCode) : undefined;
+  if (v.adminPhone && !phone?.isValid()) return res.status(422).json({ error: "Invalid phone number" });
+  let user = await prisma.user.findFirst({ where: { OR: [{ email: v.adminEmail }, ...(phone ? [{ phoneE164: phone.number }] : [])] } });
+  if (user?.isPlatform) return res.status(409).json({ error: "That account cannot administer a park" });
+  const t = await prisma.tenant.create({ data: { name: v.name, slug: v.slug } }).catch(() => null);
   if (!t) return res.status(409).json({ error: "Slug already in use" });
-  await audit("platform.park.created", { actorId: (req as any).admin.id, tenantId: t.id, ip: req.ip });
-  res.status(201).json(t);
+  const created = !user;
+  if (!user) user = await prisma.user.create({ data: { fullName: v.adminName, email: v.adminEmail, phoneE164: phone?.number, status: "PENDING" } });
+  await prisma.membership.create({ data: { tenantId: t.id, userId: user.id, role: "PARK_ADMIN" } });
+  const space = config.APP_ORIGIN + "/park/" + t.slug;
+  const raw = created ? await createAuthToken(user.id, "ACTIVATE") : null;
+  await notifyUser({ ...user, emailVerified: new Date(), phoneVerified: null }, "You are the administrator of " + t.name,
+    "You have been appointed administrator of " + t.name + " on the Transport Park Platform. You oversee all operations: staff, fleet, trips, finance and reports.\n\nYour login: " + v.adminEmail + "\n" + (raw ? "Set your password (link valid 72 hours): " + link("activate", raw) : "Sign in with your existing password.") + "\nYour park workspace: " + space + "\n\nFor your security no password is sent by e-mail.", "email").catch(() => null);
+  await notify([user.id], { kind: "PARK", tenantId: t.id, title: "You administer " + t.name, body: "Your park workspace is ready.", link: "/park/" + t.slug });
+  await audit("platform.park.created", { actorId: (req as any).admin.id, tenantId: t.id, ip: req.ip, meta: { adminUser: user.id, newAccount: created } });
+  res.status(201).json({ ...t, adminInvited: true });
+}));
+
+// ---- Platform notifications & feedback ----
+scoped.get("/notifications", adminAuth("park.read"), asyncH(async (req, res) => { const q = z.object({ page: z.coerce.number().int().min(1).default(1), size: z.coerce.number().int().min(1).max(100).default(20) }).parse(req.query); res.json(await notificationApi.list((req as any).admin.id, q.page, q.size)); }));
+scoped.post("/notifications/read-all", adminAuth("park.read"), asyncH(async (req, res) => { await notificationApi.readAll((req as any).admin.id); res.json({ ok: true }); }));
+scoped.get("/notifications/:id", adminAuth("park.read"), asyncH(async (req, res) => { const n = await notificationApi.one((req as any).admin.id, z.string().uuid().parse(req.params.id)); n ? res.json(n) : res.status(404).json({ error: "Not found" }); }));
+scoped.get("/feedback", adminAuth("support.manage"), asyncH(async (_req, res) => {
+  const rows = await withPlatform((tx) => tx.feedback.findMany({ orderBy: { createdAt: "desc" }, take: 1000 }));
+  const names = new Map((await prisma.tenant.findMany({ select: { id: true, name: true } })).map((t) => [t.id, t.name]));
+  res.json(rows.map((f) => ({ ...shape(f), park: f.tenantId ? names.get(f.tenantId) ?? "—" : "Platform / website" })));
+}));
+scoped.post("/feedback/:id/status", adminAuth("support.manage"), asyncH(async (req, res) => {
+  const v = z.object({ status: z.enum(["NEW", "REVIEWED", "RESOLVED"]) }).parse(req.body);
+  const n = await withPlatform((tx) => tx.feedback.updateMany({ where: { id: z.string().uuid().parse(req.params.id) }, data: { status: v.status } }));
+  n.count ? res.json({ ok: true }) : res.status(404).json({ error: "Not found" });
 }));
 
 // ───────── Password reset for platform admins (needs the route code, the emailed token AND the second factor) ─────────

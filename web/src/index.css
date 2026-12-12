@@ -35,13 +35,14 @@
   html { scroll-behavior: smooth; overflow-x: hidden; -webkit-text-size-adjust: 100%; }
   body { font-family: var(--font-sans); background: var(--color-canvas); color: var(--color-body); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
   h1, h2, h3 { color: var(--color-ink); letter-spacing: -.01em; }
-  a { transition: color .15s; }
+  a { transition: color .15s; text-decoration: none; }
+  a:hover { text-decoration: none; }
   button { cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s, opacity .15s; }
   button:not(:disabled):active { transform: scale(.98); }
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
   input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]), select, textarea {
-    min-height: 2.5rem; border: 1px solid var(--color-line-strong); border-radius: var(--radius-ctl); background: #fff; color: var(--color-ink);
+    min-height: 2.5rem; border: 1px solid var(--color-line-strong); border-radius: var(--radius-ctl); background: var(--color-surface); color: var(--color-ink);
     padding: .5rem .75rem; font-size: .9rem; transition: border-color .15s, box-shadow .15s, background-color .15s; max-width: 100%;
   }
   textarea { min-height: 5rem; }
@@ -70,10 +71,61 @@
 /* Scroll-triggered reveal (see useReveal) */
 .reveal { opacity: 0; transform: translateY(10px); transition: opacity .5s var(--ease-out), transform .5s var(--ease-out); }
 .reveal.in { opacity: 1; transform: none; }
-.skeleton { background: linear-gradient(90deg, #eef2f8 25%, #f8fafc 37%, #eef2f8 63%); background-size: 400% 100%; animation: shimmer 1.4s linear infinite; border-radius: 8px; }
+.skeleton { background: linear-gradient(90deg, var(--color-slate-100) 25%, var(--color-slate-50) 37%, var(--color-slate-100) 63%); background-size: 400% 100%; animation: shimmer 1.4s linear infinite; border-radius: 8px; }
+
+@keyframes logo-pulse { 0%,100% { transform: scale(.92); opacity: .75; } 50% { transform: scale(1.04); opacity: 1; } }
+.logo-pulse { animation: logo-pulse 1.3s ease-in-out infinite; }
+.logo-chip { background: #fff; border-radius: 12px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .reveal { opacity: 1; transform: none; }
 }
 @media print { body { background: #fff; } nav, aside, header { display: none !important; } #receipt { width: 80mm; } }
+
+/* ───────── Dark theme: re-point the palette variables; Tailwind utilities (bg-white, text-slate-*, …) follow automatically ───────── */
+:root.dark {
+  color-scheme: dark;
+  --color-ink: #e8eefb; --color-body: #b6c2dc; --color-muted: #8b9bbd;
+  --color-canvas: #0a1222; --color-surface: #101a2e; --color-line: #23324f; --color-line-strong: #34476e;
+  --color-white: #101a2e; --color-black: #000;
+  --color-slate-50: #131f36; --color-slate-100: #1a2943; --color-slate-200: #26385a; --color-slate-300: #3b507a; --color-slate-400: #7d8fb2; --color-slate-500: #8b9bbd; --color-slate-600: #a6b4d1; --color-slate-700: #c3cde3;
+  --color-brand-50: #14264f; --color-brand-100: #1b3470; --color-brand-200: #284a96; --color-brand-700: #9bbcff; --color-brand-800: #b4cdff;
+  --color-emerald-50: #0c2a22; --color-emerald-200: #14513f; --color-emerald-700: #6ee7b7; --color-emerald-900: #a7f3d0;
+  --color-amber-50: #2d2208; --color-amber-200: #5c4510; --color-amber-800: #fcd34d; --color-amber-900: #fde68a;
+  --color-red-50: #2f1216; --color-red-200: #6b2128; --color-red-300: #8b2a33; --color-red-700: #fca5a5; --color-red-800: #fecaca;
+  --color-sky-50: #0b2535; --color-sky-200: #14506f; --color-sky-700: #7dd3fc; --color-sky-900: #bae6fd;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / .4), 0 4px 16px rgb(0 0 0 / .3); --shadow-pop: 0 12px 40px rgb(0 0 0 / .55);
+}
+.dark input::placeholder, .dark textarea::placeholder { color: #5f7194; }
+.dark input:disabled, .dark select:disabled, .dark textarea:disabled { background: var(--color-slate-100); color: #5f7194; }
+.dark ::selection { background: var(--color-brand-200); }
+.dark input[type="date"], .dark input[type="time"], .dark input[type="datetime-local"] { color-scheme: dark; }
+
+/* ───────── Custom form validation (see ui/validation.ts) ───────── */
+.field-error { margin-top: .25rem; font-size: .75rem; font-weight: 500; color: var(--color-danger); animation: fade-up .2s var(--ease-out) both; }
+.dark .field-error { color: #fca5a5; }
+input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: var(--color-danger) !important; }
+input[aria-invalid="true"]:focus, textarea[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px rgb(220 38 38 / .18) !important; }
+
+/* ───────── Auth: glass card over a deep-navy "park" backdrop ───────── */
+.auth-bg { background: radial-gradient(1200px 600px at 85% -10%, rgb(47 95 224 / .35), transparent 60%), radial-gradient(900px 500px at -10% 110%, rgb(22 163 74 / .22), transparent 60%), linear-gradient(135deg, #070f22 0%, #0b1b3a 55%, #0d2a55 100%); }
+.glass { background: rgb(15 23 42 / .62); backdrop-filter: blur(14px) saturate(1.2); border: 1px solid rgb(255 255 255 / .1); box-shadow: 0 30px 80px rgb(0 0 0 / .45); }
+.glass input:not([type=checkbox]):not([type=radio]):not([type=file]), .glass select, .glass textarea { background: transparent !important; border: 0 !important; border-bottom: 2px solid rgb(255 255 255 / .8) !important; border-radius: 0 !important; color: #fff !important; padding-left: 0 !important; padding-right: 0 !important; box-shadow: none !important; min-height: 2.75rem; }
+.glass input:-webkit-autofill { -webkit-text-fill-color: #fff; transition: background-color 9999s; }
+.glass input::placeholder, .glass textarea::placeholder { color: rgb(255 255 255 / .6) !important; }
+.glass input:focus, .glass select:focus, .glass textarea:focus { border-bottom-color: #b5d334 !important; box-shadow: none !important; }
+.glass label, .glass legend { color: rgb(255 255 255 / .92) !important; }
+.glass h1, .glass h2 { color: #fff !important; }
+.glass p, .glass .text-muted { color: rgb(255 255 255 / .72) !important; }
+.glass a.text-brand-600, .glass button.text-brand-600, .glass .text-brand-600 { color: #c4e35a !important; }
+.glass button.bg-brand-600, .glass a.bg-brand-600 { background: #b5d334 !important; color: #0b1b3a !important; box-shadow: none !important; }
+.glass button.bg-brand-600:hover, .glass a.bg-brand-600:hover { background: #c8e64f !important; }
+.glass .field-error { color: #fca5a5; }
+.glass option { color: #0b1b3a; }
+.glass button[aria-label*="password"] { color: rgb(255 255 255 / .8) !important; }
+
+/* --color-white is remapped to the dark surface, so keep text/border "white" literally white in dark mode */
+:root.dark .text-white, :root.dark .text-white\! { color: #fff !important; }
+:root.dark .hover\:text-white:hover { color: #fff !important; }
+:root.dark .border-white { border-color: rgb(255 255 255 / .3); }
