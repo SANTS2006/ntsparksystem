@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AuthLayout, GoogleButton } from "./ui/Auth";
 import { Button, InlineAlert } from "./ui/kit";
 import { EmailField, PasswordField, PhoneField, RadioGroup, Select, TextField } from "./ui/forms";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { api } from "./api";
 
@@ -13,7 +13,7 @@ export function Register() {
   const [f, setF] = useState({ fullName: "", method: "EMAIL" as "EMAIL" | "PHONE" | "BOTH", email: "", country: "SL", phone: "", password: "" });
   const [pending, setPending] = useState<{ id: string; need: { email: boolean; phone: boolean } } | null>(null);
   const [codes, setCodes] = useState({ EMAIL: "", SMS: "" });
-  const [done, setDone] = useState(false), [err, setErr] = useState(""), [note, setNote] = useState("");
+  const [agree, setAgree] = useState(false), [done, setDone] = useState(false), [err, setErr] = useState(""), [note, setNote] = useState("");
   const dial = countries.data?.find((c) => c.code === f.country)?.dial ?? "";
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
@@ -29,7 +29,7 @@ export function Register() {
   });
   const resend = (channel: "EMAIL" | "SMS") => api("/auth/resend", { method: "POST", body: JSON.stringify({ pendingId: pending!.id, channel }) }).then(() => setNote("If allowed, a new code was sent (60s cooldown)."));
 
-  if (done) return <div className="mx-auto mt-20 max-w-sm rounded-2xl bg-white p-6 text-center shadow"><h1 className="text-2xl font-bold text-ink">Account created</h1><Link className="mt-4 inline-block font-medium text-brand-600" to="/login">Sign in</Link></div>;
+  if (done) return <Navigate to="/login" replace state={{ msg: "Account created. Sign in to continue." }} />;
 
   if (pending) return (
     <div className="mx-auto mt-16 grid max-w-sm gap-4 rounded-2xl border border-line bg-white p-6 shadow-[var(--shadow-card)]">
@@ -54,7 +54,8 @@ export function Register() {
         <PhoneField required label={`Phone number${dial ? " (" + dial + ")" : ""}`} autoComplete="tel-national" placeholder="76 000000" hint="Without the country code" value={f.phone} onChange={set("phone")} /></div>}
       <PasswordField required minLength={10} label="Password" placeholder="At least 10 characters" autoComplete="new-password" value={f.password} onChange={set("password")} />
       {err && <InlineAlert tone="danger">{err}</InlineAlert>}
-      <Button type="submit" size="lg" loading={reg.isPending}>Create account</Button>
+      <label className="flex cursor-pointer items-start gap-3 text-sm"><input type="checkbox" required checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#15803d]" /><span>I agree to the <Link to="/legal/terms" target="_blank" className="font-semibold text-brand-600">Terms &amp; conditions</Link> and the <Link to="/legal/privacy" target="_blank" className="font-semibold text-brand-600">Privacy policy</Link>.</span></label>
+      <Button type="submit" size="lg" loading={reg.isPending} disabled={!agree}>Create account</Button>
       <GoogleButton />
     </form></AuthLayout>);
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "./api";
 
@@ -18,7 +18,7 @@ export function Forgot() {
 function SetPassword({ endpoint, title }: { endpoint: "reset" | "activate"; title: string }) {
   const { token } = useParams(); const [p, setP] = useState(""); const [p2, setP2] = useState(""); const [err, setErr] = useState(""); const [ok, setOk] = useState(false);
   const m = useMutation({ mutationFn: () => api(`/auth/${endpoint}`, { method: "POST", body: JSON.stringify({ token, password: p }) }), onSuccess: () => setOk(true), onError: (e: any) => setErr(e.status === 422 ? "Password must be at least 10 characters" : "This link is invalid or has expired.") });
-  if (ok) return <div className={card}><p>Done. You can now sign in.</p><Link className="font-medium text-brand-600" to="/login">Sign in</Link></div>;
+  if (ok) return <Navigate to="/login" replace state={{ msg: "Your password is set. Sign in to continue." }} />;
   return (
     <form className={card} onSubmit={(e) => { e.preventDefault(); if (p !== p2) return setErr("Passwords do not match"); setErr(""); m.mutate(); }}><h1 className="text-2xl font-bold text-ink">{title}</h1>
       <input required type="password" minLength={10} autoComplete="new-password" placeholder="New password (min 10)" className={inp} value={p} onChange={(e) => setP(e.target.value)} />

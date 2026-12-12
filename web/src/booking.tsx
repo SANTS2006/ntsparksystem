@@ -4,7 +4,7 @@ import { Skeleton } from "./ui/kit";
 import { AuthLayout, GoogleButton } from "./ui/Auth";
 import { Button, InlineAlert } from "./ui/kit";
 import { PasswordField, TextField } from "./ui/forms";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, setCsrf } from "./api";
 
@@ -74,10 +74,11 @@ export function Login({ after }: { after?: string } = {}) {
   const [f, setF] = useState({ identifier: "", password: "", totp: "" });
   const [needMfa, setNeedMfa] = useState(false);
   const [err, setErr] = useState("");
-  const m = useMutation({ mutationFn: () => api<{ csrfToken?: string; mfaRequired?: boolean }>("/auth/login", { method: "POST", body: JSON.stringify({ ...f, totp: f.totp || undefined }) }), onSuccess: (r) => { if (r.mfaRequired) { setNeedMfa(true); return; } setCsrf(r.csrfToken!); after ? nav(after) : nav(-1); }, onError: () => setErr("Invalid credentials") });
+  const m = useMutation({ mutationFn: () => api<{ csrfToken?: string; mfaRequired?: boolean }>("/auth/login", { method: "POST", body: JSON.stringify({ ...f, totp: f.totp || undefined }) }), onSuccess: (r) => { if (r.mfaRequired) { setNeedMfa(true); return; } setCsrf(r.csrfToken!); after ? nav(after) : nav("/welcome", { replace: true }); }, onError: () => setErr("Invalid credentials") });
   return (
     <AuthLayout title="Welcome back" subtitle="Sign in to manage your bookings or your park." footer={<>New here? <a className="font-semibold text-brand-600" href="/register">Create an account</a></>}>
       <form onSubmit={(e) => { e.preventDefault(); m.mutate(); }} className="grid gap-4">
+        {(useLocation().state as any)?.msg && <InlineAlert tone="ok">{(useLocation().state as any).msg}</InlineAlert>}
         <TextField required label="Email or phone" placeholder="name@example.com or +232…" autoComplete="username" autoFocus onChange={(e) => setF({ ...f, identifier: e.target.value })} />
         <PasswordField required label="Password" placeholder="Your password" autoComplete="current-password" onChange={(e) => setF({ ...f, password: e.target.value })} />
         {needMfa && <TextField required autoFocus label="Authenticator code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} placeholder="6-digit code" hint="From your authenticator app" onChange={(e) => setF({ ...f, totp: e.target.value })} />}

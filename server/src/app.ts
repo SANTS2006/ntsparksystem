@@ -28,6 +28,7 @@ import { feedbackRouter, parkFeedbackRouter } from "./routes/feedback.js";
 import { accountRouter } from "./routes/account.js";
 import { googleRouter, googleEnabled } from "./routes/googleAuth.js";
 import path from "node:path";
+import { requireAuth } from "./middleware/auth.js";
 import fs from "node:fs";
 import { platformAdminRouter } from "./routes/platformAdmin.js";
 
@@ -54,7 +55,7 @@ export function buildApp() {
   app.get("/api/v1/health", (_req, res) => res.json({ ok: true }));
   app.use("/api/v1/notifications", notificationRouter);
   app.use("/api/v1/feedback", feedbackRouter);
-  app.use("/api/v1/account", accountRouter);
+  app.use("/api/v1/account", requireAuth, accountRouter);
   app.use("/api/v1/parks/:parkSlug/feedback", parkFeedbackRouter);
   app.use("/api/v1/auth/google", googleRouter);
   app.get("/api/v1/auth/providers", (_req, res) => res.json({ google: googleEnabled() }));

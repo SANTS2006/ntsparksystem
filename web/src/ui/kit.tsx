@@ -52,7 +52,7 @@ export function Modal({ open, onClose, title, children, footer, size = "md", sid
   if (!mounted) return null;
   const w = { sm: "max-w-sm", md: "max-w-lg", lg: "max-w-3xl" }[size];
   return createPortal(
-    <div className={cn("fixed inset-0 z-[100] flex bg-ink/50 backdrop-blur-[2px]", side ? "justify-end" : "items-center justify-center p-4", closing ? "opacity-0 transition-opacity duration-150" : "animate-fade-in")} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={cn("modal-backdrop fixed inset-0 z-[100] flex", side ? "justify-end" : "items-center justify-center p-4", closing ? "opacity-0 transition-opacity duration-150" : "animate-fade-in")} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={panel} role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} className={cn("flex max-h-full flex-col bg-white shadow-[var(--shadow-pop)]", side ? cn("h-full w-full max-w-md", closing ? "translate-x-full transition-transform duration-150" : "animate-slide-in") : cn("w-full rounded-2xl", w, closing ? "scale-95 opacity-0 transition duration-150" : "animate-scale-in"))}>
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4"><h2 className="text-base font-semibold text-ink">{title}</h2><button aria-label="Close" onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-slate-100"><X className="h-5 w-5" /></button></header>
         <div className="overflow-y-auto px-5 py-4">{children}</div>

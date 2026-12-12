@@ -130,3 +130,9 @@ Run RLS under the non-owner role; add CSRF to unauthenticated endpoints beyond o
 Done: glass auth template (login/register/forgot/reset/activate + platform admin), two-step platform login (`/login/check` then TOTP), light/dark theme, notifications (bell, page, detail; park + platform), logo loader, custom validation, footer, feedback (trip ratings, concerns, website; park + platform inboxes), profile page (avatar, name, password, email/phone change with code), add-park modal with administrator, staff roles modal, DataTable with search/filter/CSV/Excel/PDF on fleet, staff, expenses, bookings, manifest, reports, parks, admins.
 Deployment note: new migration `20261212000000_notifications_feedback` + `rls.sql` must be applied on every environment (applied to the Neon dev DB already).
 Caveats: `services/notify.ts` sendEmail/sendSms were rewritten after an accidental overwrite — verify Brevo email + SMS live. Staff/park-admin emails carry an activation link, never a plaintext password. Not browser-tested: admin pages (two-step login, add-park modal, admin feedback), profile/avatar, notification dropdown, exports, Google sign-in.
+
+## Spaces, roles, email template (Dec 2026)
+- Multi-role spaces: `User.customerActive`, `Session.activeSpace` (migration 20261213000000_spaces_roles, applied). `requirePerm` honours only the ACTIVE role; `/account/switch`, `/account/spaces`, `/account/customer/activate`. Sidebar role switcher; customer space at `/me`.
+- All e-mail goes through `emailLayout()` (services/notify.ts); park-origin mail uses `parkBrand()`.
+- Platform admin profile at `/<code>/profile` (reuses /account handlers). Contrast fixed via `.on-dark` scope; brand colours from the logo.
+- Not browser-tested while signed in: switcher, customer space, admin profile, e-mail rendering (no live send).

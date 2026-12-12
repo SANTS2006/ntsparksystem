@@ -4,6 +4,7 @@ import { z } from "zod";
 import { parsePhoneNumberFromString, getCountries, type CountryCode } from "libphonenumber-js";
 import { prisma } from "../db.js";
 import { asyncH, limiter } from "../middleware/security.js";
+import { spacesOf } from "../services/spaces.js";
 import { createSession, requireAuth, cookieOpts } from "../middleware/auth.js";
 import { issueOtp, verifyOtp } from "../services/otp.js";
 import { audit } from "../audit.js";
@@ -119,7 +120,8 @@ authRouter.get("/me", requireAuth, asyncH(async (req, res) => {
   await prisma.session.update({ where: { id: req.auth!.sessionId }, data: { csrfHash: sha256(csrfToken) } });
   const u = await prisma.user.findUnique({ where: { id: req.auth!.userId }, select: { id: true, fullName: true, email: true, phoneE164: true, emailVerified: true, phoneVerified: true, avatarFileId: true, passwordHash: true, memberships: { where: { status: "ACTIVE" }, select: { role: true, tenant: { select: { slug: true, name: true } } } } } });
   const { avatarFileId, passwordHash, ...rest } = u!;
-  res.json({ ...rest, avatarUrl: avatarFileId ? `/api/v1/account/avatar?v=${avatarFileId}` : null, hasPassword: !!passwordHash, csrfToken });
+  const spaces = await spacesOf(req.auth!.userId);
+  res.json({ ...rest, spaces, activeSpace: req.auth!.activeSpace, avatarUrl: avatarFileId ? `/api/v1/account/avatar?v=${avatarFileId}` : null, hasPassword: !!passwordHash, csrfToken });
 }));
 
 authRouter.post("/logout", requireAuth, asyncH(async (req, res) => {

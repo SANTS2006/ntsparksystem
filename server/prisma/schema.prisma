@@ -18,6 +18,7 @@ model User {
   phoneVerified DateTime?
   passwordHash  String?
   avatarFileId  String?  @db.Uuid
+  customerActive Boolean @default(true) // customer space; staff/admins created by invitation start without it
   status        String   @default("ACTIVE") // ACTIVE | SUSPENDED | PENDING
   isPlatform    Boolean  @default(false)
   platformRole  String? // SUPER_ADMIN | PLATFORM_ADMIN | FINANCE | SUPPORT | AUDITOR
@@ -70,6 +71,7 @@ model Session {
   lastSeenAt DateTime @default(now())
   expiresAt  DateTime
   revokedAt  DateTime?
+  activeSpace String? // "customer" | "park:<slug>:<ROLE>" — the role this session is currently acting as
   user       User     @relation(fields: [userId], references: [id])
 
   @@index([userId])

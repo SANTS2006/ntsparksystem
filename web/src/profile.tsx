@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, Mail, Phone, ShieldCheck, Trash2 } from "lucide-react";
 import { api, uploadFile } from "./api";
 import { useMe } from "./layout/Frames";
 import { Avatar } from "./layout/Shell";
 import { Badge, Button, Card, ConfirmDialog, InlineAlert, Modal, PageHeader, Loading, useToast } from "./ui/kit";
 import { PasswordField, PhoneField, Select, TextField } from "./ui/forms";
-import { Link } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 
 /** Change e-mail / phone: password check → 6-character code sent to the NEW contact → confirm. Nothing changes until the code is verified. */
 function ContactModal({ type, open, onClose }: { type: "EMAIL" | "PHONE"; open: boolean; onClose: () => void }) {
@@ -27,15 +27,17 @@ function ContactModal({ type, open, onClose }: { type: "EMAIL" | "PHONE"; open: 
       {err && <InlineAlert tone="danger">{err}</InlineAlert>}</form></Modal>;
 }
 
-export function ProfilePage() {
-  const me = useMe(); const qc = useQueryClient(); const toast = useToast(); const file = useRef<HTMLInputElement>(null);
+export function ProfilePage({ admin }: { admin?: boolean }) {
+  const { code } = useParams(); const base = admin ? `/platform-admin/${code}/account` : "/account";
+  const meQ = useMe(); const adm = useQuery({ queryKey: ["adm-me"], queryFn: () => api<any>(`/platform-admin/${code}/me`), enabled: !!admin });
+  const me = admin ? { data: adm.data && { id: "admin", fullName: adm.data.fullName, email: adm.data.email ?? null, phoneE164: adm.data.phone ?? null, avatarUrl: adm.data.avatarV ? `/api/v1${base}/avatar?v=${adm.data.avatarV}` : null, hasPassword: true, emailVerified: "x", phoneVerified: "x" } } : meQ; const qc = useQueryClient(); const toast = useToast(); const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState<string | null>(null); const [pw, setPw] = useState({ current: "", next: "", again: "" }); const [pct, setPct] = useState<number | null>(null);
   const [contact, setContact] = useState<null | "EMAIL" | "PHONE">(null); const [rm, setRm] = useState(false);
-  const refresh = () => qc.invalidateQueries({ queryKey: ["me"] });
-  const save = useMutation({ mutationFn: () => api("/account", { method: "PATCH", body: JSON.stringify({ fullName: name }) }), onSuccess: () => { toast.success("Profile updated"); refresh(); }, onError: (e: any) => toast.error(e.message) });
-  const pass = useMutation({ mutationFn: () => api("/account/password", { method: "POST", body: JSON.stringify({ current: pw.current || undefined, next: pw.next }) }), onSuccess: () => { toast.success("Password changed. Other devices were signed out."); setPw({ current: "", next: "", again: "" }); refresh(); }, onError: (e: any) => toast.error(e.message) });
-  const up = useMutation({ mutationFn: (f: File) => uploadFile("/account/avatar", f, {}, setPct), onSuccess: () => { toast.success("Photo updated"); refresh(); }, onError: (e: any) => toast.error(e.message), onSettled: () => setPct(null) });
-  const del = useMutation({ mutationFn: () => api("/account/avatar", { method: "DELETE" }), onSuccess: () => { toast.success("Photo removed"); setRm(false); refresh(); } });
+  const refresh = () => { qc.invalidateQueries({ queryKey: ["me"] }); qc.invalidateQueries({ queryKey: ["adm-me"] }); };
+  const save = useMutation({ mutationFn: () => api(base + "", { method: "PATCH", body: JSON.stringify({ fullName: name }) }), onSuccess: () => { toast.success("Profile updated"); refresh(); }, onError: (e: any) => toast.error(e.message) });
+  const pass = useMutation({ mutationFn: () => api(base + "/password", { method: "POST", body: JSON.stringify({ current: pw.current || undefined, next: pw.next }) }), onSuccess: () => { toast.success("Password changed. Other devices were signed out."); setPw({ current: "", next: "", again: "" }); refresh(); }, onError: (e: any) => toast.error(e.message) });
+  const up = useMutation({ mutationFn: (f: File) => uploadFile(base + "/avatar", f, {}, setPct), onSuccess: () => { toast.success("Photo updated"); refresh(); }, onError: (e: any) => toast.error(e.message), onSettled: () => setPct(null) });
+  const del = useMutation({ mutationFn: () => api(base + "/avatar", { method: "DELETE" }), onSuccess: () => { toast.success("Photo removed"); setRm(false); refresh(); } });
   if (!me.data) return <Loading />;
   const u = me.data, dirty = name !== null && name.trim() !== u.fullName;
   const pick = (f?: File) => { if (!f) return; if (!["image/jpeg", "image/png", "image/webp"].includes(f.type)) return toast.error("Use a JPG, PNG or WebP image"); if (f.size > 2 * 1048576) return toast.error("Image must be under 2 MB"); up.mutate(f); };
@@ -47,7 +49,7 @@ export function ProfilePage() {
         <div className="mt-5 flex justify-center gap-2"><input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ""; }} />
           <Button icon={Camera} loading={up.isPending} onClick={() => file.current?.click()}>{u.avatarUrl ? "Change photo" : "Upload photo"}</Button>{u.avatarUrl && <Button variant="secondary" icon={Trash2} className="text-danger!" onClick={() => setRm(true)}>Remove</Button>}</div>
         <p className="mt-3 text-xs text-muted">JPG, PNG or WebP · up to 2 MB</p>
-        <Link to="/account/security" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-brand-600"><ShieldCheck className="h-4 w-4" />Two-step verification</Link></Card>
+        <Link to={admin ? `/${code}/security` : "/account/security"} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-brand-600"><ShieldCheck className="h-4 w-4" />Two-step verification</Link></Card>
       <div className="grid gap-6">
         <Card title="Personal information"><form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
           <TextField required minLength={2} maxLength={100} label="Full name" wrapperClass="sm:col-span-2" value={name ?? u.fullName} onChange={(e) => setName(e.target.value)} />
@@ -55,7 +57,7 @@ export function ProfilePage() {
         <Card title="Contact details" description="Changing these needs your password and a verification code sent to the new address or number.">
           <ul className="grid gap-4">{([["EMAIL", Mail, "Email address", u.email, u.emailVerified], ["PHONE", Phone, "Phone number", u.phoneE164, u.phoneVerified]] as const).map(([t, I, l, v, ver]) => <li key={t} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
             <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600"><I className="h-5 w-5" /></span><div><p className="text-xs text-muted">{l}</p><p className="font-medium text-ink">{v ?? "Not set"}</p></div>{v && <Badge tone={ver ? "ok" : "warn"} dot>{ver ? "Verified" : "Unverified"}</Badge>}</div>
-            <Button variant="secondary" size="sm" onClick={() => setContact(t)} disabled={!u.hasPassword} title={u.hasPassword ? undefined : "Set a password first"}>{v ? "Change" : "Add"}</Button></li>)}</ul>
+            <Button variant="secondary" size="sm" onClick={() => setContact(t)} disabled={!u.hasPassword || !!admin} title={u.hasPassword ? undefined : "Set a password first"}>{v ? "Change" : "Add"}</Button></li>)}</ul>
           {!u.hasPassword && <div className="mt-3"><InlineAlert tone="info">You signed in with Google, so set a password below first to change your email or phone.</InlineAlert></div>}</Card>
         <Card title={u.hasPassword ? "Change password" : "Set a password"}><form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); if (pw.next !== pw.again) return toast.error("The new passwords do not match"); pass.mutate(); }}>
           {u.hasPassword && <PasswordField required label="Current password" autoComplete="current-password" wrapperClass="sm:col-span-2" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />}

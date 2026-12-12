@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,6 +18,13 @@ export const Avatar = ({ name, src, className }: { name: string; src?: string | 
   : <span aria-hidden className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-brand-800 text-xs font-bold text-white", className)}>{initials(name)}</span>;
 export const ago = (iso: string) => { const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000)); if (s < 60) return "just now"; if (s < 3600) return `${Math.floor(s / 60)} min ago`; if (s < 86400) return `${Math.floor(s / 3600)} h ago`; return `${Math.floor(s / 86400)} d ago`; };
 
+/** A park's own mark: its uploaded logo, or the initials of its name. Never the system logo. */
+export function Mark({ url, name, className = "h-10 w-10" }: { url?: string | null; name: string; className?: string }) {
+  const ini = name.split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase() || "P";
+  return url ? <span className={cn("grid shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-1", className)}><img src={url} alt="" className="h-full w-full object-contain" /></span>
+    : <span aria-hidden className={cn("brand-gradient grid shrink-0 place-items-center rounded-xl text-sm font-extrabold tracking-wide text-white", className)}>{ini}</span>;
+}
+
 /** Notification bell: unread badge, 5 most recent, link to the full page. `base` is the API path (user vs platform-admin inbox). */
 function Bell_({ base, page, alerts }: { base: string; page: string; alerts?: { text: string; to: string }[] }) {
   const qc = useQueryClient(), nav = useNavigate();
@@ -34,7 +42,7 @@ function Bell_({ base, page, alerts }: { base: string; page: string; alerts?: { 
 }
 
 /** Application frame: collapsible sidebar (drawer on mobile), top bar with breadcrumbs, search, theme, notifications and profile menu. Content spans 90% of the page. */
-export function Shell({ brand, groups, user, onLogout, crumbRoot, profileLinks, children, tag, alerts, searchPark, notifBase, notifPage, siteLink = true }: { brand: string; groups: NavGroup[]; user: ShellUser; onLogout: () => void; crumbRoot?: { label: string; to: string }; profileLinks?: NavItem[]; children?: ReactNode; tag?: string; alerts?: { text: string; to: string }[]; searchPark?: string; notifBase?: string; notifPage?: string; siteLink?: boolean }) {
+export function Shell({ brand, groups, user, onLogout, crumbRoot, profileLinks, children, tag, alerts, searchPark, notifBase, notifPage, siteLink = true, mark, sidebarExtra }: { mark?: { url?: string | null; name: string }; sidebarExtra?: React.ReactNode; brand: string; groups: NavGroup[]; user: ShellUser; onLogout: () => void; crumbRoot?: { label: string; to: string }; profileLinks?: NavItem[]; children?: ReactNode; tag?: string; alerts?: { text: string; to: string }[]; searchPark?: string; notifBase?: string; notifPage?: string; siteLink?: boolean }) {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("sb-collapsed") === "1");
   const [drawer, setDrawer] = useState(false), [q, setQ] = useState(""), [top, setTop] = useState(false);
   const loc = useLocation(), nav = useNavigate();
@@ -47,21 +55,22 @@ export function Shell({ brand, groups, user, onLogout, crumbRoot, profileLinks, 
   const hits = q ? flat.filter((i) => i.label.toLowerCase().includes(q.toLowerCase())).slice(0, 6) : [];
   const crumb = current?.label ?? (notifPage && loc.pathname.startsWith(notifPage) ? "Notifications" : loc.pathname.includes("/profile") ? "Profile & settings" : loc.pathname.includes("/feedback") ? "Feedback" : "…");
   const Side = ({ mobile }: { mobile?: boolean }) => { const slim = collapsed && !mobile; return (
-    <aside aria-label="Main navigation" className={cn("scroll-dark flex h-full flex-col bg-brand-900 text-slate-300 transition-[width] duration-300", slim ? "w-[76px]" : "w-64")}>
-      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-white/10 px-3"><Logo chip className="h-10 w-[72px] shrink-0" />{!slim && <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{brand}</p>{tag && <p className="truncate text-[11px] text-slate-400">{tag}</p>}</div>}</div>
+    <aside aria-label="Main navigation" className={cn("on-dark side-bg scroll-dark flex h-full flex-col transition-[width] duration-300", slim ? "w-[76px]" : "w-64")}>
+      <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-white/10 px-3">{mark ? <Mark {...mark} /> : <Logo chip className="h-10 w-[72px] shrink-0" />}{!slim && <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{brand}</p>{tag && <p className="truncate text-[11px] text-slate-400">{tag}</p>}</div>}</div>
+      {!slim && sidebarExtra}
       <nav className="scroll-dark flex-1 overflow-y-auto px-3 py-4">{groups.map((g, gi) => <div key={gi} className="mb-4">
         {g.title && (slim ? <hr className="mx-2 mb-2 border-white/10" /> : <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{g.title}</p>)}
         <ul className="grid gap-0.5">{g.items.map((it) => <li key={it.to}><NavLink to={it.to} end={it.end} title={slim ? it.label : undefined} aria-label={slim ? it.label : undefined}
           className={({ isActive }) => cn("group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors", slim && "justify-center", isActive ? "bg-white/10 text-white" : "hover:bg-white/5 hover:text-white")}>
-          {({ isActive }) => <>{isActive && <span className="absolute bottom-2 left-0 top-2 w-1 rounded-r bg-lime-400" />}<it.icon className="h-[18px] w-[18px] shrink-0 transition-transform group-hover:scale-110" aria-hidden />{!slim && <span className="truncate">{it.label}</span>}
-            {slim && <span role="tooltip" className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-xs text-white shadow-lg group-hover:block group-focus-visible:block">{it.label}</span>}</>}</NavLink></li>)}</ul></div>)}</nav>
+          {({ isActive }) => <>{isActive && <span className="absolute bottom-2 left-0 top-2 w-1 rounded-r bg-[#4ade80]" />}<it.icon className="h-[18px] w-[18px] shrink-0 transition-transform group-hover:scale-110" aria-hidden />{!slim && <span className="truncate">{it.label}</span>}
+            {slim && <span role="tooltip" className="pointer-events-none absolute left-full z-50 ml-3 hidden whitespace-nowrap rounded-lg bg-[#06284d] px-2.5 py-1.5 text-xs text-white shadow-lg group-hover:block group-focus-visible:block">{it.label}</span>}</>}</NavLink></li>)}</ul></div>)}</nav>
       <div className="shrink-0 border-t border-white/10 p-3"><div className={cn("flex items-center gap-3 rounded-xl p-2", slim && "justify-center")}><Avatar name={user.name} src={user.avatar} className="h-10 w-10" />{!slim && <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-white">{user.name}</p><p className="truncate text-xs text-slate-300">{user.role}</p>{user.email && <p className="truncate text-[11px] text-slate-400">{user.email}</p>}</div>}{!slim && <button aria-label="Sign out" title="Sign out" onClick={onLogout} className="rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white"><LogOut className="h-4 w-4" /></button>}</div></div>
     </aside>); };
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-[300] focus:m-2 focus:rounded-lg focus:bg-white focus:p-2">Skip to content</a>
       <div className="hidden lg:block"><Side /></div>
-      {drawer && <div className="fixed inset-0 z-[90] flex lg:hidden"><div className="absolute inset-0 animate-fade-in bg-ink/50" onClick={() => setDrawer(false)} /><div className="relative h-full"><Side mobile /></div></div>}
+      {drawer && <div className="fixed inset-0 z-[90] flex lg:hidden"><div className="absolute inset-0 animate-fade-in modal-backdrop" onClick={() => setDrawer(false)} /><div className="relative h-full"><Side mobile /></div></div>}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="z-30 flex h-16 shrink-0 items-center gap-2 border-b border-line bg-white/90 px-4 backdrop-blur sm:gap-3 sm:px-6">
           <button aria-label="Open menu" className="rounded-lg p-2 text-body hover:bg-slate-100 lg:hidden" onClick={() => setDrawer(true)}><Menu className="h-5 w-5" /></button>
@@ -84,7 +93,7 @@ export function Shell({ brand, groups, user, onLogout, crumbRoot, profileLinks, 
               {profileLinks?.map((l) => <MenuItem key={l.to} icon={l.icon} onClick={() => { close(); nav(l.to); }}>{l.label}</MenuItem>)}{siteLink && <MenuItem icon={Globe} onClick={() => { close(); nav("/"); }}>Visit website</MenuItem>}<MenuItem icon={LogOut} danger onClick={() => { close(); onLogout(); }}>Sign out</MenuItem></div>}</Dropdown>
         </header>
         <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto scroll-smooth" onScroll={(e) => setTop((e.target as HTMLElement).scrollTop > 400)}>
-          <div key={loc.pathname} className="mx-auto w-[90%] max-w-[1800px] animate-fade-up py-6 lg:py-8">{children ?? <Outlet />}</div>
+          <div key={loc.pathname} className="mx-auto w-[90%] animate-fade-up py-6 lg:py-8">{children ?? <Outlet />}</div>
           {top && <button aria-label="Back to top" onClick={() => document.getElementById("main")?.scrollTo({ top: 0, behavior: "smooth" })} className="fixed bottom-5 right-5 z-40 grid h-11 w-11 animate-fade-in place-items-center rounded-full bg-brand-600 text-white shadow-lg hover:bg-brand-700"><ArrowUp className="h-5 w-5" /></button>}
         </main>
       </div>

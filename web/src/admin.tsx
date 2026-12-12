@@ -1,10 +1,11 @@
 import { Loading } from "./ui/kit";
 import { useEffect, useRef, useState } from "react";
 import { AuthLayout } from "./ui/Auth";
+import { LogoutScreen } from "./layout/Frames";
 import { Button, InlineAlert } from "./ui/kit";
 import { PasswordField, TextField } from "./ui/forms";
 import { ask, askText } from "./ui/kit";
-import { Link, NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, setCsrf } from "./api";
 import { fmt } from "./money";
@@ -12,7 +13,7 @@ import { DataTable } from "./ui/DataTable";
 import { Shell } from "./layout/Shell";
 import { Skeleton, StatCard, PageHeader, Modal, ConfirmDialog, StatusBadge, Badge, useToast } from "./ui/kit";
 import { FormSection, Select } from "./ui/forms";
-import { Banknote, Building2, DatabaseBackup, LayoutDashboard, Mail, Plug, Scale, ScrollText, ShieldCheck, UserCog, Users2, Building, Plus, MessageSquareHeart, Bell, Wallet2, CalendarCheck, Undo2, Ticket } from "lucide-react";
+import { Banknote, Building2, UserRound, DatabaseBackup, LayoutDashboard, Mail, Plug, Scale, ScrollText, ShieldCheck, UserCog, Users2, Building, Plus, MessageSquareHeart, Bell, Wallet2, CalendarCheck, Undo2, Ticket } from "lucide-react";
 
 const card = "grid gap-4";
 const inp = "w-full";
@@ -56,7 +57,7 @@ export function AdminForgot() {
 export function AdminReset() {
   const { code, p } = useA(); const [f, setF] = useState({ token: "", password: "", totp: "", recoveryCode: "" }); const [rec, setRec] = useState(false); const [msg, setMsg] = useState(""); const [ok, setOk] = useState(false);
   const m = useMutation({ mutationFn: () => api(p("/reset"), { method: "POST", body: JSON.stringify({ token: f.token, password: f.password, ...(rec ? { recoveryCode: f.recoveryCode } : { totp: f.totp }) }) }), onSuccess: () => setOk(true), onError: () => setMsg("Invalid or expired details.") });
-  if (ok) return <div className={card}><p>Password changed. All sessions were signed out.</p><Link className="font-medium text-brand-600" to={`/${code}/login`}>Sign in</Link></div>;
+  if (ok) return <Navigate to={`/${code}/login`} replace state={{ msg: "Password changed. Sign in with your new password." }} />;
   return (
     <form className={card} onSubmit={(e) => { e.preventDefault(); setMsg(""); m.mutate(); }}><h1 className="text-xl font-bold">Choose a new password</h1>
       <input required placeholder="Reset token from email" className={inp} onChange={(e) => setF({ ...f, token: e.target.value.trim() })} />
@@ -82,10 +83,10 @@ export function AcceptInvite() {
 // ───── Authenticated shell with inactivity logout ─────
 export function AdminShell() {
   const { code, p } = useA(); const nav = useNavigate();
-  const [ready, setReady] = useState(false); const [who, setWho] = useState<{ fullName: string; role: string } | null>(null);
+  const [ready, setReady] = useState(false); const [who, setWho] = useState<{ fullName: string; role: string; email?: string; phone?: string; avatarV?: string } | null>(null); const [leaving, setLeaving] = useState(false);
   const idle = useRef(600);
   const timer = useRef<number>();
-  const leave = () => { setCsrf(""); nav("/", { replace: true }); };
+  const leave = () => { setCsrf(""); window.location.replace("/"); };
   useEffect(() => {
     if (!/^\d{6}$/.test(code)) { nav("/", { replace: true }); return; }
     api<{ fullName: string; role: string; csrfToken: string; idleTimeoutSeconds: number }>(p("/me")).then((r) => { setCsrf(r.csrfToken); idle.current = r.idleTimeoutSeconds; setWho(r); setReady(true); }).catch(() => nav(`/${code}/login`, { replace: true }));
@@ -98,11 +99,11 @@ export function AdminShell() {
   }, [ready]);
   const stats = useQuery({ queryKey: ["adm", "stats", ""], queryFn: () => api<Record<string, any>>(p("/stats")), retry: false, enabled: ready });
   if (!ready) return <div className="grid h-screen place-items-center"><Loading /></div>;
-  const I = [["dashboard", "Dashboard", LayoutDashboard, "Overview"], ["parks", "Parks", Building2, "Platform"], ["admins", "Administrators", UserCog, "Platform"], ["users", "Users", Users2, "Platform"], ["transactions", "Transactions", Banknote, "Finance"], ["audit", "Audit log", ScrollText, "Security"], ["settings", "Integrations", Plug, "Platform"], ["legal", "Legal pages", Scale, "Content"], ["messages", "Messages", Mail, "Content"], ["backups", "Backups", DatabaseBackup, "Security"], ["security", "My security", ShieldCheck, "Security"], ["feedback", "Feedback", MessageSquareHeart, "Content"], ["notifications", "Notifications", Bell, "Overview"]] as const;
+  const I = [["dashboard", "Dashboard", LayoutDashboard, "Overview"], ["parks", "Parks", Building2, "Platform"], ["admins", "Administrators", UserCog, "Platform"], ["users", "Users", Users2, "Platform"], ["transactions", "Transactions", Banknote, "Finance"], ["audit", "Audit log", ScrollText, "Security"], ["settings", "Integrations", Plug, "Platform"], ["legal", "Legal pages", Scale, "Content"], ["messages", "Messages", Mail, "Content"], ["backups", "Backups", DatabaseBackup, "Security"], ["security", "My security", ShieldCheck, "Security"], ["feedback", "Feedback", MessageSquareHeart, "Content"], ["notifications", "Notifications", Bell, "Overview"], ["profile", "Profile & settings", UserRound, "Security"]] as const;
   const order = ["Overview", "Platform", "Finance", "Content", "Security"];
   const groups = order.map((t) => ({ title: t === "Overview" ? undefined : t, items: I.filter((x) => x[3] === t).map(([to, label, icon]) => ({ to: `/${code}/${to}`, label, icon })) }));
-  return <Shell notifBase={p("/notifications")} notifPage={`/${code}/notifications`} alerts={Number(stats.data?.pendingRefunds) > 0 ? [{ text: `${stats.data?.pendingRefunds} refund(s) awaiting payout`, to: `/${code}/transactions` }] : stats.data ? [] : undefined} brand="Platform admin" tag="Restricted area" groups={groups} user={{ name: who?.fullName ?? "", role: (who?.role ?? "").replace(/_/g, " ") }} crumbRoot={{ label: "Platform", to: `/${code}/dashboard` }}
-    onLogout={() => api(p("/logout"), { method: "POST" }).catch(() => null).finally(leave)} profileLinks={[{ label: "My security", icon: ShieldCheck, to: `/${code}/security` }]} />;
+  return <Shell notifBase={p("/notifications")} notifPage={`/${code}/notifications`} alerts={Number(stats.data?.pendingRefunds) > 0 ? [{ text: `${stats.data?.pendingRefunds} refund(s) awaiting payout`, to: `/${code}/transactions` }] : stats.data ? [] : undefined} brand="Platform admin" tag="Restricted area" groups={groups} user={{ name: who?.fullName ?? "", role: (who?.role ?? "").replace(/_/g, " "), email: who?.email, phone: who?.phone, avatar: who?.avatarV ? `/api/v1${p("/account/avatar")}?v=${who.avatarV}` : null }} crumbRoot={{ label: "Platform", to: `/${code}/dashboard` }}
+    onLogout={() => { setLeaving(true); Promise.all([api(p("/logout"), { method: "POST" }).catch(() => null), new Promise((r) => setTimeout(r, 1100))]).finally(leave); }} profileLinks={[{ label: "Profile & settings", icon: UserRound, to: `/${code}/profile` }, { label: "My security", icon: ShieldCheck, to: `/${code}/security` }]}>{leaving && <LogoutScreen mark={null} />}<Outlet /></Shell>;
 }
 
 function useAdminQuery<T>(key: string, path: string, qs = "") {

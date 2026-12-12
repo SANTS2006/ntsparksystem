@@ -1,5 +1,6 @@
+import { accountRouter } from "./account.js";
 import { Router, type Request, type Response, type NextFunction } from "express";
-import { notificationApi, notify } from "../services/notify.js";
+import { parkBrand, notificationApi, notify } from "../services/notify.js";
 import { shape } from "./feedback.js";
 import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 import argon2 from "argon2";
@@ -135,11 +136,13 @@ const PLATFORM_PERMS: Record<string, string[]> = {
 };
 const platformCan = (role: string | null, perm: string) => { const p = role ? PLATFORM_PERMS[role] ?? [] : []; return p.includes("*") || p.includes(perm); };
 
+// Profile for platform admins (same handlers as /account, authenticated by the admin session instead)
+scoped.use("/account", adminAuth("park.read"), (req: any, _res: Response, next: NextFunction) => { req.auth = { userId: req.admin.id, sessionId: "00000000-0000-0000-0000-000000000000", activeSpace: null }; next(); }, accountRouter);
 // Rotates the CSRF token on each load so the SPA can recover after a page refresh.
 scoped.get("/me", adminAuth("park.read"), asyncH(async (req, res) => {
   const csrfToken = randomToken(16);
   await prisma.platformAdminSession.update({ where: { id: (req as any).adminSessionId }, data: { csrfHash: sha256(csrfToken) } });
-  res.json({ fullName: (req as any).admin.fullName, role: (req as any).admin.platformRole, csrfToken, idleTimeoutSeconds: config.ADMIN_IDLE_TIMEOUT_SECONDS });
+  const a = (req as any).admin; res.json({ fullName: a.fullName, email: a.email, phone: a.phoneE164, avatarV: a.avatarFileId, role: a.platformRole, csrfToken, idleTimeoutSeconds: config.ADMIN_IDLE_TIMEOUT_SECONDS });
 }));
 scoped.post("/logout", adminAuth("park.read"), asyncH(async (req, res) => {
   await revokeAll((req as any).adminSessionId, (req as any).routeRec.id);
@@ -158,12 +161,12 @@ scoped.post("/parks", adminAuth("park.write"), asyncH(async (req, res) => {
   const t = await prisma.tenant.create({ data: { name: v.name, slug: v.slug } }).catch(() => null);
   if (!t) return res.status(409).json({ error: "Slug already in use" });
   const created = !user;
-  if (!user) user = await prisma.user.create({ data: { fullName: v.adminName, email: v.adminEmail, phoneE164: phone?.number, status: "PENDING" } });
+  if (!user) user = await prisma.user.create({ data: { fullName: v.adminName, email: v.adminEmail, phoneE164: phone?.number, customerActive: false, status: "PENDING" } });
   await prisma.membership.create({ data: { tenantId: t.id, userId: user.id, role: "PARK_ADMIN" } });
   const space = config.APP_ORIGIN + "/park/" + t.slug;
   const raw = created ? await createAuthToken(user.id, "ACTIVATE") : null;
   await notifyUser({ ...user, emailVerified: new Date(), phoneVerified: null }, "You are the administrator of " + t.name,
-    "You have been appointed administrator of " + t.name + " on the Transport Park Platform. You oversee all operations: staff, fleet, trips, finance and reports.\n\nYour login: " + v.adminEmail + "\n" + (raw ? "Set your password (link valid 72 hours): " + link("activate", raw) : "Sign in with your existing password.") + "\nYour park workspace: " + space + "\n\nFor your security no password is sent by e-mail.", "email").catch(() => null);
+    "You have been appointed administrator of " + t.name + " on the Transport Park Platform. You oversee all operations: staff, fleet, trips, finance and reports.\n\nYour login: " + v.adminEmail + "\n" + (raw ? "Set your password (link valid 72 hours): " + link("activate", raw) : "Sign in with your existing password.") + "\nYour park workspace: " + space + "\n\nFor your security no password is sent by e-mail.", "email", await parkBrand(t.id)).catch(() => null);
   await notify([user.id], { kind: "PARK", tenantId: t.id, title: "You administer " + t.name, body: "Your park workspace is ready.", link: "/park/" + t.slug });
   await audit("platform.park.created", { actorId: (req as any).admin.id, tenantId: t.id, ip: req.ip, meta: { adminUser: user.id, newAccount: created } });
   res.status(201).json({ ...t, adminInvited: true });
@@ -210,7 +213,7 @@ scoped.post("/reset", limiter(900_000, 10), asyncH(async (req, res) => {
 const INVITABLE = ["PLATFORM_ADMIN", "FINANCE", "SUPPORT", "AUDITOR"] as const; // SUPER_ADMIN can never be invited
 scoped.post("/admins", adminAuth("admin.manage"), asyncH(async (req, res) => {
   const v = z.object({ fullName: z.string().trim().min(2).max(100), email: z.string().trim().toLowerCase().email(), role: z.enum(INVITABLE) }).parse(req.body);
-  const u = await prisma.user.create({ data: { fullName: v.fullName, email: v.email, isPlatform: true, platformRole: v.role, status: "PENDING" } }).catch(() => null);
+  const u = await prisma.user.create({ data: { fullName: v.fullName, email: v.email, isPlatform: true, customerActive: false, platformRole: v.role, status: "PENDING" } }).catch(() => null);
   if (!u) return res.status(409).json({ error: "That email already has an account" });
   const raw = await createAuthToken(u.id, "ADMIN_INVITE");
   await sendEmail(v.email, "Platform administrator invitation", "<p>You were invited as " + v.role + ". Invitation token (valid 24h): <b>" + raw + "</b></p><p>Use the secure access gesture on the site, choose Accept invitation, and enter this token.</p>").catch(() => null);

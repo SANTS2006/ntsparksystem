@@ -1,4 +1,5 @@
 import { readBrand } from "./branding.js";
+import { parkBrand } from "./notify.js";
 import { prisma, withTenant } from "../db.js";
 import { encrypt, decrypt } from "../crypto.js";
 import { sendEmail, sendSms } from "./notify.js";
@@ -33,7 +34,7 @@ async function attempt(id: string) {
     const m = await compose(d.tenantId, d.bookingId);
     if (!m) throw new Error("booking not confirmed");
     const to = decrypt(d.toEnc);
-    if (d.channel === "SMS") await sendSms(to, m.sms); else await sendEmail(to, m.subject, m.html);
+    if (d.channel === "SMS") await sendSms(to, m.sms); else await sendEmail(to, m.subject, m.html, undefined, await parkBrand(d.tenantId));
     await prisma.notificationDelivery.update({ where: { id }, data: { status: "SENT", sentAt: new Date(), lastError: null } });
   } catch (e: any) {
     const attempts = d.attempts + 1;

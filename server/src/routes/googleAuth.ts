@@ -55,5 +55,5 @@ googleRouter.get("/callback", limiter(60_000, 30), asyncH(async (req, res) => {
   await createSession(res, user.id, req); // the SPA recovers its CSRF token from /auth/me on load
   await audit("auth.login.google", { actorId: user.id, ip: req.ip });
   res.clearCookie(COOKIE, { path: ck.path });
-  res.redirect(c.next || "/");
+  res.redirect(c.next || "/welcome");
 }));
