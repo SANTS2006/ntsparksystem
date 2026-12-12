@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* ───────── Design tokens ───────── */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-ink: #0b1b3a;          /* headings / deep navy */
+  --color-body: #334155;         /* body text */
+  --color-muted: #64748b;        /* secondary text */
+  --color-brand-50: #eff4ff; --color-brand-100: #dbe6fe; --color-brand-200: #bdd0fd; --color-brand-500: #2f5fe0; --color-brand-600: #1d4ed8; --color-brand-700: #1e40af; --color-brand-800: #14307a; --color-brand-900: #0b1b3a;
+  --color-canvas: #f4f6fb;       /* app background */
+  --color-surface: #ffffff;
+  --color-line: #e3e8f2;         /* borders */
+  --color-line-strong: #c9d3e6;
+  --color-ok: #059669; --color-warn: #d97706; --color-danger: #dc2626; --color-info: #0284c7;
+  --radius-card: 14px; --radius-ctl: 10px;
+  --shadow-card: 0 1px 2px rgb(11 27 58 / .05), 0 4px 16px rgb(11 27 58 / .06);
+  --shadow-pop: 0 12px 40px rgb(11 27 58 / .18);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --animate-fade-up: fade-up .35s var(--ease-out) both;
+  --animate-fade-in: fade-in .2s ease-out both;
+  --animate-scale-in: scale-in .18s var(--ease-out) both;
+  --animate-slide-in: slide-in .28s var(--ease-out) both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+}
+@keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scale-in { from { opacity: 0; transform: scale(.96) translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes slide-in { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes ping-soft { 0% { transform: scale(1); opacity: .7; } 80%, 100% { transform: scale(2.2); opacity: 0; } }
+
+/* ───────── Base ───────── */
+@layer base {
+  *, ::after, ::before { border-color: var(--color-line); }
+  html { scroll-behavior: smooth; overflow-x: hidden; -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--font-sans); background: var(--color-canvas); color: var(--color-body); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  h1, h2, h3 { color: var(--color-ink); letter-spacing: -.01em; }
+  a { transition: color .15s; }
+  button { cursor: pointer; transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s, opacity .15s; }
+  button:not(:disabled):active { transform: scale(.98); }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]), select, textarea {
+    min-height: 2.5rem; border: 1px solid var(--color-line-strong); border-radius: var(--radius-ctl); background: #fff; color: var(--color-ink);
+    padding: .5rem .75rem; font-size: .9rem; transition: border-color .15s, box-shadow .15s, background-color .15s; max-width: 100%;
+  }
+  textarea { min-height: 5rem; }
+  input::placeholder, textarea::placeholder { color: #94a3b8; }
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):hover, select:hover, textarea:hover { border-color: #9fb0cf; }
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):focus, select:focus, textarea:focus { outline: none; border-color: var(--color-brand-500); box-shadow: 0 0 0 3px rgb(47 95 224 / .16); }
+  input:disabled, select:disabled, textarea:disabled { background: #f1f5f9; color: #94a3b8; }
+  input[type=checkbox], input[type=radio] { accent-color: var(--color-brand-600); width: 1rem; height: 1rem; }
+  table { border-collapse: collapse; }
+  thead th { font-size: .72rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--color-muted); background: #f8fafc; text-align: left; padding: .65rem .75rem; white-space: nowrap; }
+  tbody td { padding: .65rem .75rem; vertical-align: middle; }
+  tbody tr { border-top: 1px solid var(--color-line); transition: background-color .12s; }
+  tbody tr:hover { background: #f8fafc; }
+  ::selection { background: var(--color-brand-100); }
+}
+
+/* ───────── Scrollbars (slim, subtle) ───────── */
+* { scrollbar-width: thin; scrollbar-color: #c3cde0 transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c3cde0; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; transition: background-color .2s; }
+::-webkit-scrollbar-thumb:hover { background: #8fa2c7; background-clip: content-box; border: 3px solid transparent; }
+.scroll-dark { scrollbar-color: rgb(255 255 255 / .25) transparent; }
+.scroll-dark::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .25); background-clip: content-box; }
+
+/* Scroll-triggered reveal (see useReveal) */
+.reveal { opacity: 0; transform: translateY(10px); transition: opacity .5s var(--ease-out), transform .5s var(--ease-out); }
+.reveal.in { opacity: 1; transform: none; }
+.skeleton { background: linear-gradient(90deg, #eef2f8 25%, #f8fafc 37%, #eef2f8 63%); background-size: 400% 100%; animation: shimmer 1.4s linear infinite; border-radius: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .reveal { opacity: 1; transform: none; }
+}
+@media print { body { background: #fff; } nav, aside, header { display: none !important; } #receipt { width: 80mm; } }

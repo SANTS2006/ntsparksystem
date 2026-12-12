@@ -1,0 +1,40 @@
+# Render Blueprint — one web service: the Express API also serves the built React app (same origin).
+services:
+  - type: web
+    name: ntsparksystem
+    runtime: node
+    plan: starter            # free plans sleep and would delay webhooks/jobs; use starter or above
+    region: frankfurt
+    rootDir: .
+    buildCommand: cd web && npm ci --include=dev && npm run build && cd ../server && npm ci --include=dev && npx prisma generate && npm run build
+    startCommand: cd server && npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: NODE_VERSION, value: "22" }
+      - { key: APP_ORIGIN, value: https://ntsparksystem.onrender.com }
+      - { key: WEB_DIST, value: ../web/dist }
+      - { key: MONIME_ENVIRONMENT, value: live }
+      # Secrets: set these in the Render dashboard (never commit values).
+      - { key: DATABASE_URL, sync: false }          # pooled URL, non-bypass role tpms_app
+      - { key: DIRECT_URL, sync: false }            # owner URL — only needed for migrations/restore, not at runtime
+      - { key: SESSION_SECRET, sync: false }
+      - { key: OTP_PEPPER, sync: false }
+      - { key: BREVO_API_KEY, sync: false }
+      - { key: BREVO_SENDER_EMAIL, sync: false }
+      - { key: MONIME_ACCESS_TOKEN, sync: false }
+      - { key: MONIME_SPACE_ID, sync: false }
+      - { key: MONIME_WEBHOOK_SECRET, sync: false }
+      - { key: AWS_ACCESS_KEY_ID, sync: false }
+      - { key: AWS_SECRET_ACCESS_KEY, sync: false }
+      - { key: AWS_ENDPOINT_URL_S3, sync: false }
+      - { key: AWS_REGION, sync: false }
+      - { key: OBJECT_BUCKET, value: uploads }
+      - { key: R2_ACCESS_KEY_ID, sync: false }
+      - { key: R2_SECRET_ACCESS_KEY, sync: false }
+      - { key: R2_BUCKET, sync: false }
+      - { key: R2_ENDPOINT, sync: false }
+      - { key: BACKUP_ENCRYPTION_KEY, sync: false }
+      # - { key: GOOGLE_CLIENT_ID, sync: false }
+      # - { key: GOOGLE_CLIENT_SECRET, sync: false }

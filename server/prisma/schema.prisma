@@ -1,0 +1,619 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ───────── Identity ─────────
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  fullName      String
+  email         String?  @unique // normalized lowercase
+  emailVerified DateTime?
+  phoneE164     String?  @unique
+  phoneVerified DateTime?
+  passwordHash  String?
+  status        String   @default("ACTIVE") // ACTIVE | SUSPENDED | PENDING
+  isPlatform    Boolean  @default(false)
+  platformRole  String? // SUPER_ADMIN | PLATFORM_ADMIN | FINANCE | SUPPORT | AUDITOR
+  failedLogins  Int      @default(0)
+  lockedUntil   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  memberships Membership[]
+  sessions    Session[]
+  mfaMethods  MfaMethod[]
+  adminSessions PlatformAdminSession[]
+}
+
+model VerificationCode {
+  id          String   @id @default(uuid()) @db.Uuid
+  channel     String // EMAIL | SMS
+  destination String // normalized email or E.164
+  purpose     String // REGISTER | LOGIN | RESET | CHANGE_CONTACT
+  codeHash    String // HMAC-SHA256, never plaintext
+  attempts    Int      @default(0)
+  maxAttempts Int      @default(5)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([destination, purpose, createdAt])
+}
+
+model PendingRegistration {
+  id           String   @id @default(uuid()) @db.Uuid
+  fullName     String
+  email        String?
+  phoneE164    String?
+  passwordHash String
+  emailOk      Boolean  @default(false)
+  phoneOk      Boolean  @default(false)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+}
+
+model Session {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  tokenHash  String   @unique
+  csrfHash   String
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model MfaMethod {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  type       String   @default("TOTP")
+  secretEnc  String // AES-256-GCM encrypted with key derived from SESSION_SECRET
+  verifiedAt DateTime?
+  lastStep   Int? // last accepted TOTP time-step → a code can never be accepted twice
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model RecoveryCode {
+  id       String    @id @default(uuid()) @db.Uuid
+  userId   String    @db.Uuid
+  codeHash String    @unique
+  usedAt   DateTime?
+
+  @@index([userId])
+}
+
+// ───────── Tenancy ─────────
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  name      String
+  status    String   @default("ACTIVE") // ACTIVE | SUSPENDED | INACTIVE
+  currency  String   @default("SLE")
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  memberships Membership[]
+  locations   Location[]
+  vehicles    Vehicle[]
+  trips       Trip[]
+}
+
+model Membership {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  userId   String @db.Uuid
+  role     String // PASSENGER | PARK_OWNER | PARK_ADMIN | MANAGER | CASHIER | ...
+  status   String @default("ACTIVE")
+  createdAt DateTime @default(now())
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  user     User   @relation(fields: [userId], references: [id])
+
+  @@unique([tenantId, userId, role]) // no duplicate membership in same park
+  @@index([userId])
+}
+
+// ───────── Operations (every row carries tenantId; composite FKs enforce same-tenant links) ─────────
+model Location {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  name     String
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, name])
+}
+
+model Vehicle {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  regNumber    String
+  category     String
+  capacity     Int
+  cargoKg      Decimal? @db.Decimal(10, 2)
+  status       String   @default("AVAILABLE")
+  make         String?
+  model        String?
+  year         Int?
+  ownerName    String?
+  seatLayout   Json?
+  insuranceExpiry    DateTime? @db.Date
+  roadworthyExpiry   DateTime? @db.Date
+  registrationExpiry DateTime? @db.Date
+  createdAt    DateTime @default(now())
+  tenant       Tenant   @relation(fields: [tenantId], references: [id])
+  trips        Trip[]
+
+  @@unique([tenantId, id])
+  @@unique([tenantId, regNumber])
+}
+
+model Trip {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  vehicleId      String   @db.Uuid
+  fromId         String   @db.Uuid
+  toId           String   @db.Uuid
+  departsAt      DateTime
+  actualDepartAt DateTime?
+  status         String   @default("SCHEDULED")
+  fareMinor      BigInt // minor units, never floats
+  currency       String   @default("SLE")
+  capacity       Int
+  seatLayout     Json? // snapshot of the vehicle layout at creation: later edits never change existing trips
+  tenant         Tenant   @relation(fields: [tenantId], references: [id])
+  vehicle        Vehicle  @relation(fields: [tenantId, vehicleId], references: [tenantId, id])
+  seats          TripSeat[]
+  bookings       Booking[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, departsAt, status])
+}
+
+model TripSeat {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  tripId    String   @db.Uuid
+  label     String
+  status    String   @default("AVAILABLE") // AVAILABLE | HELD | BOOKED | UNAVAILABLE
+  holdUntil DateTime?
+  bookingId String?  @db.Uuid
+  trip      Trip     @relation(fields: [tenantId, tripId], references: [tenantId, id])
+
+  @@unique([tripId, label]) // duplicate seat allocation impossible
+  @@index([tenantId, tripId, status])
+}
+
+model Booking {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  tripId      String   @db.Uuid
+  userId      String?  @db.Uuid
+  reference   String   @unique
+  source      String // ONLINE | POS
+  status      String   @default("PENDING")
+  totalMinor  BigInt
+  currency    String
+  passengers  Json     @default("{}") // seat label -> passenger name
+  discountMinor BigInt  @default(0)
+  discountReason String?
+  contactPhone String?
+  contactEmail String?
+  createdAt   DateTime @default(now())
+  trip        Trip     @relation(fields: [tenantId, tripId], references: [tenantId, id])
+  tickets     Ticket[]
+  payments    Payment[]
+
+  @@unique([tenantId, id])
+}
+
+model Ticket {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  bookingId   String   @db.Uuid
+  number      String   @unique
+  verifyToken String   @unique // random, non-guessable; goes in QR
+  passenger   String
+  seatLabel   String?
+  redeemedAt  DateTime?
+  boardingStatus String @default("BOOKED") // BOOKED | BOARDED | NO_SHOW | CANCELLED
+  booking     Booking  @relation(fields: [tenantId, bookingId], references: [tenantId, id])
+}
+
+model Payment {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  bookingId    String   @db.Uuid
+  method       String // CASH | MONIME | MANUAL
+  provider     String?
+  providerRef  String?  @unique
+  idempotencyKey String @unique
+  amountMinor  BigInt
+  currency     String
+  status       String   @default("PENDING")
+  cashierId    String?  @db.Uuid
+  shiftId      String?  @db.Uuid
+  createdAt    DateTime @default(now())
+  booking      Booking  @relation(fields: [tenantId, bookingId], references: [tenantId, id])
+}
+
+model PaymentEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  providerEventId String @unique // duplicate webhook protection
+  type       String
+  payload    Json
+  processedAt DateTime?
+  createdAt  DateTime @default(now())
+}
+
+// Append-only: UPDATE/DELETE revoked from the app role (see prisma/rls.sql)
+model LedgerEntry {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  reference String   @unique
+  kind      String // SALE | REFUND | REVERSAL | ADJUSTMENT | EXPENSE
+  amountMinor BigInt
+  currency  String
+  bookingId String?  @db.Uuid
+  tripId    String?  @db.Uuid
+  cashierId String?  @db.Uuid
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String?  @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String
+  resource  String?
+  ip        String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([actorId])
+}
+
+// ───────── Platform admin ─────────
+model PlatformAdminRouteCode {
+  id        String   @id @default(uuid()) @db.Uuid
+  codeHash  String   @unique
+  bindHash  String // hash of HttpOnly binding cookie
+  ip        String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+}
+
+model PlatformAdminSession {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  routeCodeId String   @db.Uuid
+  tokenHash   String   @unique
+  csrfHash    String
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+// Non-tenant lookup so the webhook can find the owning tenant from a provider reference before tenant context exists.
+model ProviderSession {
+  providerRef String @id
+  tenantId    String @db.Uuid
+  paymentId   String @db.Uuid
+  createdAt   DateTime @default(now())
+}
+
+model CashierShift {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @db.Uuid
+  cashierId        String    @db.Uuid
+  openedAt         DateTime  @default(now())
+  openingFloatMinor BigInt
+  closedAt         DateTime?
+  expectedCashMinor BigInt?
+  actualCashMinor  BigInt?
+  discrepancyMinor BigInt?
+  status           String    @default("OPEN") // OPEN | CLOSED | NEEDS_REVIEW | REVIEWED
+  reviewedBy       String?   @db.Uuid
+  reviewNote       String?
+
+  @@index([tenantId, cashierId, status])
+}
+
+model Refund {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  providerRef String?  // set by finance when a provider refund is confirmed
+  paymentId   String   @unique @db.Uuid // one full refund per payment (partial refunds: future)
+  reference   String   @unique
+  amountMinor BigInt
+  method      String
+  reason      String
+  operatorId  String   @db.Uuid
+  shiftId     String?  @db.Uuid
+  status      String   @default("COMPLETED") // COMPLETED | PENDING_PROVIDER (Monime has no refund API; paid out manually, then confirmed)
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+// Delivery history + dedupe: one row per (booking, channel); retried by job; never re-issues tickets.
+model NotificationDelivery {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  dedupeKey String   @unique
+  channel   String // SMS | EMAIL
+  toMasked  String
+  toEnc     String // AES-GCM encrypted destination, needed for retries
+  status    String   @default("PENDING") // PENDING | SENT | FAILED | GAVE_UP
+  attempts  Int      @default(0)
+  lastError String?
+  nextTryAt DateTime @default(now())
+  bookingId String   @db.Uuid
+  createdAt DateTime @default(now())
+  sentAt    DateTime?
+
+  @@index([status, nextTryAt])
+}
+
+model CargoItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  tripId      String   @db.Uuid
+  reference   String   @unique
+  description String
+  category    String
+  quantity    Int
+  weightKg    Decimal  @db.Decimal(10, 2)
+  ownerName   String
+  ownerPhone  String
+  destination String
+  feeMinor    BigInt
+  currency    String
+  paymentStatus String @default("UNPAID") // UNPAID | PAID
+  receivedBy  String   @db.Uuid
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, tripId])
+}
+
+// Driver / conductor assignment; also scopes what those roles may see.
+model TripStaff {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  tripId   String @db.Uuid
+  userId   String @db.Uuid
+  role     String // DRIVER | CONDUCTOR
+  createdAt DateTime @default(now())
+
+  @@unique([tripId, userId])
+  @@index([tenantId, userId])
+}
+
+model Incident {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  tripId      String   @db.Uuid
+  reporterId  String   @db.Uuid
+  type        String // DELAY | BREAKDOWN | ACCIDENT | OTHER
+  description String
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, tripId])
+}
+
+// Immutable: corrections are new rows with negative amount and reversesId set.
+model Expense {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  category    String
+  description String
+  amountMinor BigInt
+  currency    String
+  incurredOn  DateTime @db.Date
+  vehicleId   String?  @db.Uuid
+  recordedBy  String   @db.Uuid
+  reversesId  String?  @unique @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, incurredOn])
+}
+
+model ReportSchedule {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  reportKey  String
+  frequency  String // DAILY | WEEKLY | MONTHLY
+  format     String // csv | xlsx | pdf
+  recipients String[]
+  nextRunAt  DateTime
+  lastRunAt  DateTime?
+  lastError  String?
+  active     Boolean  @default(true)
+  createdBy  String   @db.Uuid
+  createdAt  DateTime @default(now())
+
+  @@index([active, nextRunAt])
+}
+
+// One-time activation / password-reset tokens (hash stored; raw token only ever sent to the user).
+model AuthToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  purpose   String // ACTIVATE | RESET
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, purpose])
+}
+
+model LegalPage {
+  slug      String   @id
+  title     String
+  body      String
+  version   Int      @default(1)
+  updatedBy String?  @db.Uuid
+  updatedAt DateTime @updatedAt
+  reviewedBy   String? // name of the qualified lawyer who reviewed THIS version (attestation by an admin)
+  reviewedAt   DateTime?
+  jurisdiction String?
+}
+
+model ContactMessage {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  email       String
+  country     String
+  callingCode String?
+  phone       String?
+  category    String
+  subject     String
+  message     String
+  status      String   @default("NEW") // NEW | READ | RESOLVED
+  ip          String?
+  createdAt   DateTime @default(now())
+  replies     ContactReply[]
+
+  @@index([status, createdAt])
+}
+
+// No RLS: access is enforced in code per purpose (public images, tenant-scoped docs, platform-only contact files).
+model UploadedFile {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String?  @db.Uuid
+  uploaderId String?  @db.Uuid
+  purpose    String
+  key        String   @unique
+  mime       String
+  size       Int
+  sha256     String
+  isPublic   Boolean  @default(false)
+  scanStatus String   @default("UNSCANNED") // CLEAN | UNSCANNED (images are always re-encoded)
+  entityType String?
+  entityId   String?
+  status     String   @default("ACTIVE") // ACTIVE | DELETED
+  createdAt  DateTime @default(now())
+
+  @@index([tenantId, purpose, entityId])
+  @@index([entityType, entityId])
+}
+
+model ContactReply {
+  id         String   @id @default(uuid()) @db.Uuid
+  messageId  String   @db.Uuid
+  adminId    String   @db.Uuid
+  body       String
+  delivery   String   @default("SENT") // SENT | FAILED
+  createdAt  DateTime @default(now())
+  message    ContactMessage @relation(fields: [messageId], references: [id])
+
+  @@index([messageId])
+}
+
+// Append-only service history.
+model VehicleMaintenance {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  vehicleId   String   @db.Uuid
+  performedOn DateTime @db.Date
+  description String
+  costMinor   BigInt
+  performedBy String?
+  recordedBy  String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, vehicleId, performedOn])
+}
+
+model StaffProfile {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  userId         String   @db.Uuid
+  licenceNumber  String?
+  licenceExpiry  DateTime? @db.Date
+  emergencyName  String?
+  emergencyPhone String?
+  notes          String?
+  updatedAt      DateTime @updatedAt
+
+  @@unique([tenantId, userId])
+}
+
+model ReconciliationRun {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  periodFrom   DateTime
+  periodTo     DateTime
+  label        String
+  rowCount     Int
+  matchedCount Int
+  findingCount Int
+  parseErrors  Int      @default(0)
+  createdBy    String   @db.Uuid
+  createdAt    DateTime @default(now())
+  items        ReconciliationItem[]
+
+  @@index([tenantId, createdAt])
+}
+
+model ReconciliationItem {
+  id                   String   @id @default(uuid()) @db.Uuid
+  runId                String   @db.Uuid
+  tenantId             String   @db.Uuid
+  type                 String   // AMOUNT_MISMATCH | STATUS_MISMATCH | MISSING_IN_PLATFORM | MISSING_AT_PROVIDER | DUPLICATE_IN_STATEMENT
+  ref                  String
+  providerAmountMinor  BigInt?
+  platformAmountMinor  BigInt?
+  paymentId            String?  @db.Uuid
+  detail               String
+  resolution           String   @default("OPEN") // OPEN | RESOLVED | IGNORED
+  note                 String?
+  resolvedBy           String?  @db.Uuid
+  resolvedAt           DateTime?
+  run                  ReconciliationRun @relation(fields: [runId], references: [id])
+
+  @@index([runId, resolution])
+}
+
+// Platform-level (not tenant data): history of database backups written to Cloudflare R2.
+model BackupRun {
+  id          String    @id @default(uuid()) @db.Uuid
+  kind        String    // MANUAL | SCHEDULED
+  status      String    // RUNNING | SUCCEEDED | FAILED | PRUNED
+  key         String
+  bytes       BigInt?
+  sha256      String?
+  rows        Int?
+  tables      Json?
+  filesCopied Int?
+  filesTotal  Int?
+  error       String?
+  createdBy   String?   @db.Uuid
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+
+  @@index([startedAt])
+}
