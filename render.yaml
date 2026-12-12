@@ -3,7 +3,7 @@ services:
   - type: web
     name: ntsparksystem
     runtime: node
-    plan: starter            # free plans sleep and would delay webhooks/jobs; use starter or above
+    plan: free            # free plans sleep and would delay webhooks/jobs; use starter or above
     region: frankfurt
     rootDir: .
     buildCommand: cd web && npm ci --include=dev && npm run build && cd ../server && npm ci --include=dev && npx prisma generate && npm run build
