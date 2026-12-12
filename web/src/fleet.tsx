@@ -1,10 +1,10 @@
 import { Loading } from "./ui/kit";
 import { useState } from "react";
 import { ask, askText } from "./ui/kit";
-import { Skeleton, InlineAlert, Button, Modal, PageHeader, StatusBadge, useToast } from "./ui/kit";
+import { Skeleton, InlineAlert, Badge, Card, Button, Modal, PageHeader, StatusBadge, useToast } from "./ui/kit";
 import { DataTable } from "./ui/DataTable";
-import { DateField, FormSection, NumberField, Select, TextField } from "./ui/forms";
-import { Plus } from "lucide-react";
+import { DateField, FormSection, NumberField, PhoneField, Select, TextArea, TextField } from "./ui/forms";
+import { ArrowLeft, Plus } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
@@ -65,7 +65,7 @@ export function VehicleDetail() {
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setEdit({ ...edit, [k]: e.target.value });
   const locked = ["ON_TRIP", "PENDING_CLEARANCE"].includes(v.status);
   return (
-    <div className="mx-auto grid max-w-5xl gap-4 p-4">
+    <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold text-ink">{v.regNumber}</h1><Link className="font-medium text-brand-600" to={`/park/${slug}/fleet`}>← Fleet</Link></div>
       <Alerts a={v.alerts} />
       <section className="grid gap-4 md:grid-cols-[220px_1fr]">
@@ -115,23 +115,22 @@ export function StaffDetail() {
   if (q.isError) return <InlineAlert tone="danger">Not available.</InlineAlert>; if (!q.data) return <Loading />;
   const p = q.data.profile; const g = (k: string, d?: string) => e[k] ?? d ?? "";
   const expiring = q.data.licenceDays !== null && q.data.licenceDays <= 30;
-  return (
-    <div className="mx-auto grid max-w-3xl gap-4 p-4">
-      <div className="flex items-center justify-between"><h1 className="text-2xl font-bold text-ink">{q.data.name} <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700">{q.data.role}</span></h1><Link className="font-medium text-brand-600" to={`/park/${slug}/staff`}>← Staff</Link></div>
-      {expiring && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Driving licence {q.data.licenceDays! < 0 ? "has expired" : `expires in ${q.data.licenceDays} days`}.</p>}
-      <section className="grid gap-3 rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:grid-cols-[160px_1fr]">
-        <div className="grid gap-2">{q.data.photoId ? <img src={thumb(slug!, q.data.photoId)} alt="" className="aspect-square w-full rounded object-cover" /> : <div className="grid aspect-square place-items-center rounded bg-slate-100 text-sm text-slate-400">No photo</div>}
-          <FileUpload path={`/parks/${slug}/files`} fields={{ purpose: photoPurpose, entityId: userId! }} maxMb={3} accept="image/jpeg,image/png,image/webp" label="Photo" onDone={refresh} /></div>
-        <form className="grid gap-2 sm:grid-cols-2" onSubmit={(ev) => { ev.preventDefault(); setMsg(""); save.mutate(); }}>
-          <p className="text-sm text-body sm:col-span-2">{q.data.email ?? q.data.phone}</p>
-          <label className="text-xs text-muted">Licence number<input className={inp + " w-full"} value={g("licenceNumber", p?.licenceNumber)} onChange={(ev) => setE({ ...e, licenceNumber: ev.target.value })} /></label>
-          <label className="text-xs text-muted">Licence expiry<input type="date" className={inp + " w-full"} value={g("licenceExpiry", day(p?.licenceExpiry))} onChange={(ev) => setE({ ...e, licenceExpiry: ev.target.value })} /></label>
-          <label className="text-xs text-muted">Emergency contact<input className={inp + " w-full"} value={g("emergencyName", p?.emergencyName)} onChange={(ev) => setE({ ...e, emergencyName: ev.target.value })} /></label>
-          <label className="text-xs text-muted">Emergency phone<input type="tel" className={inp + " w-full"} value={g("emergencyPhone", p?.emergencyPhone)} onChange={(ev) => setE({ ...e, emergencyPhone: ev.target.value })} /></label>
-          <label className="text-xs text-muted sm:col-span-2">Notes<textarea rows={2} className={inp + " w-full"} value={g("notes", p?.notes)} onChange={(ev) => setE({ ...e, notes: ev.target.value })} /></label>
-          <button className={btn + " sm:col-span-2"} disabled={!Object.keys(e).length || save.isPending}>Save profile</button>{msg && <p role="status" className="text-sm sm:col-span-2">{msg}</p>}</form></section>
-      <section className="rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)]"><h2 className="font-semibold">Identification documents <span className="text-xs font-normal text-muted">(restricted)</span></h2>
-        <ul className="mt-2 text-sm">{ids.data?.map((d) => <li key={d.id} className="flex justify-between border-t py-1"><a className="font-medium text-brand-600" href={`/api/v1/parks/${slug}/files/${d.id}`}>{d.mime === "application/pdf" ? "PDF" : "Image"} · {new Date(d.createdAt).toLocaleDateString()}</a><button className="font-medium text-danger" onClick={async () => (await ask("Remove this document?")) && del.mutate(d.id)}>Remove</button></li>)}</ul>
-        <div className="mt-2"><FileUpload path={`/parks/${slug}/files`} fields={{ purpose: "ID_DOCUMENT", entityId: userId! }} maxMb={8} label="Upload ID / licence scan" onDone={refresh} /></div></section>
-    </div>);
-}
+  return <>
+    <PageHeader title={<span className="flex flex-wrap items-center gap-3">{q.data.name}<Badge tone="brand">{q.data.role.replace(/_/g, " ")}</Badge></span>} description={q.data.email ?? q.data.phone} actions={<Link to={`/park/${slug}/staff`}><Button variant="secondary" icon={ArrowLeft}>All staff</Button></Link>} />
+    {expiring && <div className="mb-5"><InlineAlert tone="warn">Driving licence {q.data.licenceDays! < 0 ? "has expired" : `expires in ${q.data.licenceDays} days`}.</InlineAlert></div>}
+    <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
+      <Card title="Photo"><div className="grid gap-4">{q.data.photoId ? <img src={thumb(slug!, q.data.photoId)} alt="" className="aspect-square w-full rounded-2xl object-cover" /> : <div className="grid aspect-square w-full place-items-center rounded-2xl bg-slate-100 text-sm text-muted">No photo</div>}
+        <FileUpload path={`/parks/${slug}/files`} fields={{ purpose: photoPurpose, entityId: userId! }} maxMb={3} accept="image/jpeg,image/png,image/webp" label="Upload photo" onDone={refresh} /></div></Card>
+      <div className="grid gap-6">
+        <Card title="Profile"><form className="grid gap-5 sm:grid-cols-2" onSubmit={(ev) => { ev.preventDefault(); setMsg(""); save.mutate(); }}>
+          <TextField label="Licence number" value={g("licenceNumber", p?.licenceNumber)} onChange={(ev) => setE({ ...e, licenceNumber: ev.target.value })} />
+          <DateField label="Licence expiry" value={g("licenceExpiry", day(p?.licenceExpiry))} onChange={(ev) => setE({ ...e, licenceExpiry: ev.target.value })} />
+          <TextField label="Emergency contact" value={g("emergencyName", p?.emergencyName)} onChange={(ev) => setE({ ...e, emergencyName: ev.target.value })} />
+          <PhoneField label="Emergency phone" value={g("emergencyPhone", p?.emergencyPhone)} onChange={(ev) => setE({ ...e, emergencyPhone: ev.target.value })} />
+          <TextArea label="Notes" rows={3} wrapperClass="sm:col-span-2" value={g("notes", p?.notes)} onChange={(ev) => setE({ ...e, notes: ev.target.value })} />
+          {msg && <div className="sm:col-span-2"><InlineAlert tone="ok">{msg}</InlineAlert></div>}
+          <div className="sm:col-span-2"><Button type="submit" disabled={!Object.keys(e).length} loading={save.isPending}>Save profile</Button></div></form></Card>
+        <Card title="Identification documents" description="Restricted: visible to park administrators only.">
+          <ul className="grid gap-2 text-sm">{ids.data?.map((d) => <li key={d.id} className="flex items-center justify-between rounded-xl border border-line px-4 py-3"><a className="font-semibold text-brand-600" href={`/api/v1/parks/${slug}/files/${d.id}`}>{d.mime === "application/pdf" ? "PDF" : "Image"} · {new Date(d.createdAt).toLocaleDateString()}</a><Button size="sm" variant="secondary" className="!text-danger" onClick={async () => (await ask("Remove this document?")) && del.mutate(d.id)}>Remove</Button></li>)}{ids.data?.length === 0 && <li className="text-muted">No documents uploaded.</li>}</ul>
+          <div className="mt-4"><FileUpload path={`/parks/${slug}/files`} fields={{ purpose: "ID_DOCUMENT", entityId: userId! }} maxMb={8} label="Upload ID / licence scan" onDone={refresh} /></div></Card></div></div>
+  </>;}

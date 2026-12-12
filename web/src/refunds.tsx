@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { ask, askText } from "./ui/kit";
-import { InlineAlert } from "./ui/kit";
+import { InlineAlert, PageHeader } from "./ui/kit";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { fmt } from "./money";
 
-const inp = "rounded border p-2", btn = "rounded bg-[#1d4ed8] px-3 py-2 font-semibold text-white disabled:opacity-60";
+const inp = "", btn = "inline-flex min-h-11 items-center justify-center rounded-[10px] bg-brand-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60";
 type Look = { reference: string; status: string; departsAt: string; tripStatus: string; tickets: { number: string; passenger: string; seatLabel: string | null }[]; payments: { id: string; method: string; status: string; amountMinor: string; currency: string; refund: { status: string; reference: string } | null; providerRefundable: boolean }[] };
 type R = { id: string; reference: string; bookingReference?: string; amountMinor: string; status: string; reason: string; providerRef: string | null; createdAt: string; contact: string | null; canConfirm: boolean };
 
@@ -19,8 +19,8 @@ export function RefundDesk() {
   const pending = list.data?.filter((r) => r.status === "PENDING_PROVIDER") ?? [], done = list.data?.filter((r) => r.status === "COMPLETED") ?? [];
   if (list.isError) return <InlineAlert tone="danger">The refund desk is available to managers, admins and accountants.</InlineAlert>;
   return (
-    <div className="mx-auto grid max-w-4xl gap-4 p-4"><div className="flex justify-between"><h1 className="text-2xl font-bold text-ink">Online refunds</h1><Link className="font-medium text-brand-600" to={`/park/${slug}`}>← Dashboard</Link></div>
-      <p className="rounded bg-blue-50 p-2 text-sm text-blue-900">Monime has no refund API. Requesting a refund here releases the seats and records the debt. Pay the customer back yourself (Monime dashboard or another channel), then enter the provider reference to confirm. Nothing is marked refunded until you confirm.</p>
+    <div className="grid gap-5"><PageHeader title="Online refunds" description="Request and confirm refunds for online (Monime) payments." />
+      <InlineAlert tone="info">Monime has no refund API. Requesting a refund here releases the seats and records the debt. Pay the customer back yourself (Monime dashboard or another channel), then enter the provider reference to confirm. Nothing is marked refunded until you confirm.</InlineAlert>
       {msg && <p role="status" className="text-sm">{msg}</p>}
       <section className="rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)]"><h2 className="font-semibold">Request a refund</h2>
         <form className="mt-2 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setMsg(""); find.mutate(); }}><input required placeholder="Booking reference (BK…)" className={inp + " w-56 font-mono uppercase"} value={ref} onChange={(e) => setRef(e.target.value)} maxLength={10} /><button className={btn} disabled={find.isPending}>Find booking</button></form>

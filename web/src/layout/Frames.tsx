@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { Footer } from "./Footer";
 import { useEffect, useState } from "react";
 import { Link, Outlet, matchPath, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -19,10 +20,10 @@ export const homeFor = (me: Me) => { const sp = me.activeSpace; if (sp?.startsWi
 
 /** Full-screen "signing out" activity screen: park logo/initials inside a park, the system logo elsewhere. */
 export function LogoutScreen({ mark }: { mark: { url?: string | null; name: string } | null }) {
-  return <div role="alert" aria-live="assertive" className="auth-bg fixed inset-0 z-[400] grid place-items-center text-white"><div className="animate-fade-in text-center">
+  return createPortal(<div role="alert" aria-live="assertive" className="auth-bg fixed inset-0 z-[1000] grid h-screen w-screen place-items-center text-white"><div className="animate-fade-in text-center">
     {mark ? <Mark url={mark.url} name={mark.name} className="logo-pulse mx-auto h-20 w-20 !text-2xl" /> : <Logo chip className="logo-pulse mx-auto h-20 w-36" />}
     <p className="mt-5 text-lg font-bold text-white">Signing you out…</p><p className="mt-1 text-sm text-blue-100/80">Ending your session securely</p>
-    <div className="mx-auto mt-5 h-1 w-40 overflow-hidden rounded-full bg-white/15"><div className="brand-gradient h-full w-1/2 animate-[shimmer_1.1s_linear_infinite] rounded-full" style={{ backgroundSize: "200% 100%" }} /></div></div></div>;
+    <div className="mx-auto mt-5 h-1 w-40 overflow-hidden rounded-full bg-white/15"><div className="brand-gradient h-full w-1/2 animate-[shimmer_1.1s_linear_infinite] rounded-full" style={{ backgroundSize: "200% 100%" }} /></div></div></div>, document.body);
 }
 
 /** Sign-out with a branded activity screen (park logo/initials inside a park, system logo elsewhere). Ends the server session, clears all cached data. */

@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { PageHeader } from "./ui/kit";
 import { InlineAlert } from "./ui/kit";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, uploadFile } from "./api";
 import { fmt } from "./money";
 
-const inp = "rounded border p-2", btn = "rounded bg-[#1d4ed8] px-3 py-2 font-semibold text-white disabled:opacity-60";
+const inp = "", btn = "rounded bg-[#1d4ed8] px-3 py-2 font-semibold text-white disabled:opacity-60";
 const sev: Record<string, string> = { HIGH: "bg-red-100 text-red-700", MEDIUM: "bg-amber-100 text-amber-800", LOW: "bg-slate-100 text-slate-700" };
 type Finding = { type: string; severity: string; ref: string; detail: string; amountMinor: string | null; paymentId?: string };
 type Run = { id: string; label: string; rowCount: number; matchedCount: number; findingCount: number; parseErrors: number; createdAt: string };
@@ -15,8 +16,8 @@ const today = () => new Date().toISOString().slice(0, 10), ago = (d: number) => 
 export function Reconciliation() {
   const { slug } = useParams(); const [tab, setTab] = useState<"checks" | "statements">("checks");
   return (
-    <div className="w-full"><div className="flex items-center justify-between"><h1 className="text-2xl font-bold text-ink">Reconciliation</h1><Link className="font-medium text-brand-600" to={`/park/${slug}`}>← Dashboard</Link></div>
-      <div role="tablist" className="mt-3 flex gap-2">{(["checks", "statements"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded px-3 py-1 ${tab === t ? "bg-[#1d4ed8] text-white" : "border bg-white"}`}>{t === "checks" ? "Integrity checks" : "Provider statements"}</button>)}</div>
+    <div className="grid gap-5"><PageHeader title="Reconciliation" description="Verify that platform records match the payment provider." />
+      <div role="tablist" className="mt-3 flex gap-2">{(["checks", "statements"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === t ? "bg-brand-600 text-white" : "border border-line-strong bg-white text-ink"}`}>{t === "checks" ? "Integrity checks" : "Provider statements"}</button>)}</div>
       {tab === "checks" ? <Checks slug={slug!} /> : <Statements slug={slug!} />}
     </div>);
 }

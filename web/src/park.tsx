@@ -1,4 +1,6 @@
 import { Loading } from "./ui/kit";
+import { PhoneField, Select, TextField } from "./ui/forms";
+import { Mark } from "./layout/Shell";
 import { useEffect, useState } from "react";
 import { Banknote, Bus, CalendarClock, ScanLine, Ticket, Users2, Wallet } from "lucide-react";
 import { Button, Card, EmptyState, InlineAlert, PageHeader, Skeleton, StatCard, StatusBadge } from "./ui/kit";
@@ -50,21 +52,25 @@ export function BrandingSettings() {
   const save = useMutation({ mutationFn: () => api(`/parks/${slug}/branding`, { method: "PUT", body: JSON.stringify(Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v.trim() === "" ? null : v]))) }), onSuccess: () => { setE({}); setMsg("Saved."); qc.invalidateQueries({ queryKey: ["brand", slug] }); }, onError: (x: any) => setMsg(x.message) });
   if (q.isError) return <InlineAlert tone="danger">Not available for your role.</InlineAlert>; if (!q.data) return <Loading />;
   const d = q.data; const g = (k: keyof typeof d) => e[k] ?? (d[k] as string | null) ?? ""; const set = (k: string) => (ev: React.ChangeEvent<HTMLInputElement>) => setE({ ...e, [k]: ev.target.value });
-  return (
-    <div className="mx-auto grid max-w-2xl gap-4 p-4"><div className="flex justify-between"><h1 className="text-2xl font-bold text-ink">Park settings — {d.name}</h1><Link className="font-medium text-brand-600" to={`/park/${slug}`}>← Dashboard</Link></div>
-      <section className="grid gap-2 rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:grid-cols-[120px_1fr]">
-        {d.logoId ? <img src={`/api/v1/files/public/${d.logoId}`} alt="Park logo" className="h-28 w-28 rounded object-contain" /> : <div className="grid h-28 w-28 place-items-center rounded bg-slate-100 text-sm text-slate-400">No logo</div>}
-        <FileUpload path={`/parks/${slug}/files`} fields={{ purpose: "PARK_LOGO", entityId: d.id }} maxMb={2} accept="image/jpeg,image/png,image/webp" label="Logo (JPG, PNG or WebP, max 2 MB)" onDone={() => qc.invalidateQueries({ queryKey: ["brand", slug] })} /></section>
-      <form className="grid gap-2 rounded-[14px] border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:grid-cols-2" onSubmit={(ev) => { ev.preventDefault(); setMsg(""); save.mutate(); }}>
-        <label className="text-xs text-muted sm:col-span-2">Tagline<input maxLength={120} className={inp} value={g("tagline")} onChange={set("tagline")} /></label>
-        <label className="text-xs text-muted">Brand colour<span className="flex gap-2"><input type="color" aria-label="Pick colour" className="h-10 w-12" value={/^#[0-9a-f]{6}$/i.test(g("brandColor")) ? g("brandColor") : "#1d4ed8"} onChange={set("brandColor")} /><input placeholder="#1d4ed8" className={inp} value={g("brandColor")} onChange={set("brandColor")} /></span></label>
-        <label className="text-xs text-muted">Contact phone<input type="tel" className={inp} value={g("contactPhone")} onChange={set("contactPhone")} /></label>
-        <label className="text-xs text-muted">Contact email<input type="email" className={inp} value={g("contactEmail")} onChange={set("contactEmail")} /></label>
-        <label className="text-xs text-muted">Address<input className={inp} value={g("address")} onChange={set("address")} /></label>
-        <label className="text-xs text-muted sm:col-span-2">Time zone (used for “today” on the dashboard)<input list="tzs" className={inp} value={g("timezone")} onChange={set("timezone")} /><datalist id="tzs">{["Africa/Freetown", "Africa/Monrovia", "Africa/Conakry", "Africa/Accra", "Africa/Lagos", "Africa/Nairobi", "UTC"].map((z) => <option key={z} value={z} />)}</datalist></label>
-        <label className="text-xs text-muted sm:col-span-2">Receipt footer<input maxLength={200} className={inp} value={g("receiptFooter")} onChange={set("receiptFooter")} /></label>
-        <button className={btn + " sm:col-span-2"} disabled={!Object.keys(e).length || save.isPending}>Save</button>{msg && <p role="status" className="text-sm sm:col-span-2">{msg}</p>}</form>
-    </div>);
+  const col = /^#[0-9a-f]{6}$/i.test(g("brandColor")) ? g("brandColor") : "#0b5aa6";
+  const tz = ["Africa/Freetown", "Africa/Monrovia", "Africa/Conakry", "Africa/Accra", "Africa/Lagos", "Africa/Nairobi", "UTC"].map((v) => ({ value: v, label: v }));
+  return <>
+    <PageHeader title="Park settings" description={`Branding and contact details for ${d.name}. They appear on receipts, tickets and emails.`} />
+    <div className="grid gap-6 xl:grid-cols-[360px_1fr]">
+      <Card title="Park logo" description="Shown in your sidebar and on tickets. Without one, your park's initials are used.">
+        <div className="flex items-center gap-4"><Mark url={d.logoId ? `/api/v1/files/public/${d.logoId}` : null} name={d.name} className="h-24 w-24 !text-2xl" /></div>
+        <div className="mt-4"><FileUpload path={`/parks/${slug}/files`} fields={{ purpose: "PARK_LOGO", entityId: d.id }} maxMb={2} accept="image/jpeg,image/png,image/webp" label="Upload a new logo (JPG, PNG or WebP, max 2 MB)" onDone={() => qc.invalidateQueries({ queryKey: ["brand", slug] })} /></div></Card>
+      <Card title="Details"><form className="grid gap-5 sm:grid-cols-2" onSubmit={(ev) => { ev.preventDefault(); setMsg(""); save.mutate(); }}>
+        <TextField label="Tagline" maxLength={120} wrapperClass="sm:col-span-2" value={g("tagline")} onChange={set("tagline")} hint="A short line shown under your park name" />
+        <div><span className="mb-1.5 block text-sm font-medium text-ink">Brand colour</span><div className="flex items-center gap-3"><label className="relative h-11 w-14 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-line-strong" style={{ background: col }}><input type="color" aria-label="Pick colour" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" value={col} onChange={set("brandColor")} /></label><TextField aria-label="Colour code" placeholder="#0b5aa6" pattern="#[0-9a-fA-F]{6}" title="Use a #RRGGBB colour" wrapperClass="flex-1" value={g("brandColor")} onChange={set("brandColor")} /></div></div>
+        <PhoneField label="Contact phone" value={g("contactPhone")} onChange={set("contactPhone")} />
+        <TextField label="Contact email" type="email" value={g("contactEmail")} onChange={set("contactEmail")} />
+        <TextField label="Address" value={g("address")} onChange={set("address")} />
+        <Select label="Time zone" hint="Used for “today” on the dashboard" wrapperClass="sm:col-span-2" searchable value={g("timezone")} onChange={(v: string) => setE({ ...e, timezone: v })} options={tz} />
+        <TextField label="Receipt footer" maxLength={200} wrapperClass="sm:col-span-2" value={g("receiptFooter")} onChange={set("receiptFooter")} hint="Printed at the bottom of every receipt" />
+        {msg && <InlineAlert tone="ok">{msg}</InlineAlert>}
+        <div className="sm:col-span-2"><Button type="submit" size="lg" disabled={!Object.keys(e).length} loading={save.isPending}>Save changes</Button></div></form></Card></div>
+  </>;
 }
 
 type Dash = { sales: { online: string; cash: string; count: number }; bookings: { confirmed: number; pending: number }; trips: { id: string; departsAt: string; status: string; capacity: number; taken: number }[]; fleet: { total: number; byStatus: Record<string, number>; expiringDocs: number }; attention: { openShifts: number; shiftsNeedingReview: number; refundsAwaitingProvider: number } };

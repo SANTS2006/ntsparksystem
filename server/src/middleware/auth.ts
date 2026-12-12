@@ -36,8 +36,8 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 // ---- RBAC: explicit permission map, enforced server-side ----
 export const PERMISSIONS: Record<string, string[]> = {
   PARK_OWNER: ["*"],
-  PARK_ADMIN: ["refund.view", "reconcile.manage", "park.settings", "staff.manage", "vehicle.manage", "trip.manage", "report.view", "pos.sell", "refund.approve", "manifest.manage", "discount.apply", "ledger.view", "manifest.correct", "cargo.manage", "manifest.view", "trip.view", "expense.manage"],
-  MANAGER: ["refund.view", "vehicle.manage", "trip.manage", "report.view", "pos.sell", "refund.approve", "shift.review", "manifest.manage", "discount.apply", "manifest.correct", "cargo.manage", "manifest.view", "trip.view", "expense.manage"],
+  PARK_ADMIN: ["refund.view", "reconcile.manage", "park.settings", "staff.manage", "vehicle.manage", "trip.manage", "report.view", "pos.sell", "refund.approve", "manifest.manage", "discount.apply", "ledger.view", "manifest.correct", "cargo.manage", "manifest.view", "trip.view", "expense.manage", "shift.own", "receipt.issue", "txn.view.own"],
+  MANAGER: ["refund.view", "vehicle.manage", "trip.manage", "report.view", "pos.sell", "refund.approve", "shift.review", "manifest.manage", "discount.apply", "manifest.correct", "cargo.manage", "manifest.view", "trip.view", "expense.manage", "shift.own", "receipt.issue", "txn.view.own"],
   CASHIER: ["pos.sell", "discount.apply", "cargo.manage", "shift.own", "receipt.issue", "txn.view.own"],
   BOOKING_OFFICER: ["pos.sell", "manifest.view"],
   FLEET_MANAGER: ["vehicle.manage", "trip.view"],
