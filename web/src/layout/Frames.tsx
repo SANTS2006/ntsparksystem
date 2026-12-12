@@ -1,9 +1,9 @@
 import { createPortal } from "react-dom";
 import { Footer } from "./Footer";
 import { useEffect, useState } from "react";
-import { Link, Outlet, matchPath, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, Outlet, matchPath, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Check, ChevronsUpDown, Repeat, UserPlus, Bus, CalendarClock, ClipboardList, FileBarChart, Landmark, LayoutDashboard, LayoutGrid, LogOut, MessageSquareHeart, Receipt, ScanLine, Settings, ShieldCheck, Ticket, Undo2, UserCog, UserRound } from "lucide-react";
+import { Menu, X, Bell, Check, ChevronsUpDown, Repeat, UserPlus, Bus, CalendarClock, ClipboardList, FileBarChart, Landmark, LayoutDashboard, LayoutGrid, LogOut, MessageSquareHeart, Receipt, ScanLine, Settings, ShieldCheck, Ticket, Undo2, UserCog, UserRound } from "lucide-react";
 import { api, setCsrf } from "../api";
 import { FiveClickZone } from "../FiveClick";
 
@@ -63,6 +63,8 @@ const ACCESS: Record<string, string[]> = {
   CASHIER: ["pos"], BOOKING_OFFICER: ["pos"], FLEET_MANAGER: ["fleet", "trips"], MANIFEST_OFFICER: ["trips"],
   ACCOUNTANT: ["dash", "reports", "refunds", "reconciliation", "expenses", "feedback"], DRIVER: ["trips"], CONDUCTOR: ["trips"], SUPPORT_STAFF: ["trips"],
 };
+export const roleCan = (role: string | undefined, key: string) => { const a = ACCESS[role ?? ""] ?? []; return a.includes("*") || a.includes(key); };
+const SEG: Record<string, string> = { "": "dash", pos: "pos", trips: "trips", fleet: "fleet", staff: "staff", reports: "reports", refunds: "refunds", reconciliation: "reconciliation", expenses: "expenses", feedback: "feedback", settings: "settings" };
 const profileLinks = [{ label: "Profile & settings", icon: UserRound, to: "/account/profile" }, { label: "Two-step verification", icon: ShieldCheck, to: "/account/security" }];
 
 /** The signed-in workspace. `slug` comes from the URL inside a park; elsewhere (notifications, profile, customer space) it follows the active role. */
@@ -94,7 +96,7 @@ export function SpaceFrame({ inPark }: { inPark?: boolean }) {
       { title: "Administration", items: g([["staff", "Staff & roles", UserCog, "/staff"], ["feedback", "Feedback", MessageSquareHeart, "/feedback"], ["settings", "Park settings", Settings, "/settings"]]) },
     ].filter((x) => x.items.length);
     const alerts = dash.data ? ([[dash.data.attention.shiftsNeedingReview, "shift(s) with a cash discrepancy need review", "/reconciliation"], [dash.data.attention.refundsAwaitingProvider, "refund(s) waiting for provider confirmation", "/refunds"], [dash.data.fleet.expiringDocs, "vehicle(s) with documents expiring or expired", "/fleet"]] as [number, string, string][]).filter(([n]) => n > 0).map(([n, t, to]) => ({ text: `${n} ${t}`, to: b + to })) : undefined;
-    return <Shell searchPark={slug} alerts={alerts} notifBase="/notifications" notifPage="/notifications" brand={pk?.name ?? "Park"} mark={mark ?? undefined} tag="Park workspace" groups={groups} user={shellUser} onLogout={signOut} sidebarExtra={extra} crumbRoot={{ label: pk?.name ?? "Park", to: b }} profileLinks={profileLinks}><Outlet />{overlay}</Shell>;
+    return <Shell searchPark={slug} alerts={alerts} notifBase="/notifications" notifPage="/notifications" brand={pk?.name ?? "Park"} mark={mark ?? undefined} tag="Park workspace" groups={groups} user={shellUser} onLogout={signOut} sidebarExtra={extra} crumbRoot={{ label: pk?.name ?? "Park", to: b }} profileLinks={profileLinks}>{(() => { const key = SEG[loc.pathname.split("/")[3] ?? ""]; if (key === undefined || ok(key)) return <Outlet />; const home = groups[0]?.items[0]?.to; if (key === "dash" && home) return <Navigate to={home} replace />; return <PageHeader title="Not available for your role" description={`Your current role (${label(role)}) does not include this area. Switch role from the sidebar if you hold another one.`} />; })()}{overlay}</Shell>;
   }
   // customer space
   const groups: NavGroup[] = [{ title: "My space", items: [{ label: "Overview", icon: LayoutDashboard, to: "/me", end: true }, { label: "My bookings", icon: Ticket, to: "/me/bookings" }, { label: "Feedback", icon: MessageSquareHeart, to: "/me/feedback" }] }, { title: "Account", items: [{ label: "Notifications", icon: Bell, to: "/notifications" }, { label: "Profile & settings", icon: UserRound, to: "/account/profile" }, { label: "Two-step verification", icon: ShieldCheck, to: "/account/security" }] }];
@@ -118,26 +120,52 @@ export function Welcome() {
 export function PublicFrame() {
   const me = useMe(); const nav = useNavigate(); const loc = useLocation();
   const first = me.data?.spaces.parks[0]; const sp = me.data?.activeSpace; const staffNow = !!sp?.startsWith("park:");
-  const { signOut: logout, overlay } = useSignOut(null, "/");
+  const { signOut: logout, overlay } = useSignOut(null, "/"); const [menu, setMenu] = useState(false); useEffect(() => setMenu(false), [loc.pathname]);
+  const sysTo = me.data ? (staffNow || (first && !me.data.spaces.customer) ? homeFor(me.data) : "/me") : "/"; const sysLabel = staffNow || (first && !me.data?.spaces.customer) ? "Go to system" : "My space";
   const links: [string, string][] = [["/", "Find a trip"], ["/how-it-works", "How it works"], ["/faq", "FAQ"], ["/feedback", "Feedback"], ["/contact", "Contact"]];
   return <div className="flex min-h-screen flex-col">
-    <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur"><nav aria-label="Primary" className="mx-auto flex h-16 w-[90%] items-center gap-5">
-      <Link to="/" aria-label="NTS Transport Park Platform — home" className="flex items-center"><Logo chip className="h-10 w-20" /></Link>
+    <header className="sticky top-0 z-40 border-b border-line bg-white/90 backdrop-blur"><nav aria-label="Primary" className="mx-auto flex h-16 w-[90%] items-center gap-3">
+      <Link to="/" aria-label="NTS Transport Park Platform — home" className="flex shrink-0 items-center"><Logo chip className="h-10 w-20" /></Link>
+      <FiveClickZone />
       <div className="hidden items-center gap-1 lg:flex">{links.map(([to, l]) => <Link key={to} to={to} className={`rounded-lg px-3 py-2 text-sm font-medium transition hover:bg-slate-100 ${loc.pathname === to ? "text-brand-600" : "text-body"}`}>{l}</Link>)}</div>
       <FiveClickZone />
-      <ThemeToggle />
-      {me.data ? <div className="flex items-center gap-2">
-        <Link to={staffNow || (first && !me.data.spaces.customer) ? homeFor(me.data) : "/me"}><Button size="sm" icon={ClipboardList}>{staffNow || (first && !me.data.spaces.customer) ? "Go to system" : "My space"}</Button></Link>
-        <Dropdown label="Account" trigger={<span className="flex items-center gap-2 rounded-xl p-1 pr-2 hover:bg-slate-100"><Avatar name={me.data.fullName} src={me.data.avatarUrl} /><span className="hidden max-w-32 truncate text-sm font-semibold text-ink sm:block">{me.data.fullName}</span></span>}>
+      <div className="flex items-center gap-2"><ThemeToggle />
+        {me.data && <Link to={sysTo}><Button size="sm" icon={ClipboardList}><span className="hidden sm:inline">{sysLabel}</span><span className="sm:hidden">{staffNow || (first && !me.data.spaces.customer) ? "System" : "Space"}</span></Button></Link>}
+        {me.data ? <span className="hidden lg:block"><Dropdown label="Account" trigger={<span className="flex items-center gap-2 rounded-xl p-1 pr-2 hover:bg-slate-100"><Avatar name={me.data.fullName} src={me.data.avatarUrl} /><span className="hidden max-w-32 truncate text-sm font-semibold text-ink xl:block">{me.data.fullName}</span></span>}>
           {(close) => <div className="w-64"><div className="border-b border-line px-4 py-3"><p className="truncate text-sm font-semibold text-ink">{me.data!.fullName}</p><p className="truncate text-xs text-muted">{me.data!.email ?? me.data!.phoneE164}</p></div>
-            <MenuItem icon={UserRound} onClick={() => { close(); nav("/account/profile"); }}>Profile & settings</MenuItem>{me.data!.spaces.customer && <MenuItem icon={Ticket} onClick={() => { close(); nav("/me/bookings"); }}>My bookings</MenuItem>}<MenuItem icon={LogOut} danger onClick={() => { close(); logout(); }}>Sign out</MenuItem></div>}</Dropdown></div>
-        : <div className="flex items-center gap-2"><Link to="/login"><Button variant="ghost" size="sm">Sign in</Button></Link><Link to="/register"><Button size="sm">Create account</Button></Link></div>}</nav></header>
+            <MenuItem icon={UserRound} onClick={() => { close(); nav("/account/profile"); }}>Profile & settings</MenuItem>{me.data!.spaces.customer && <MenuItem icon={Ticket} onClick={() => { close(); nav("/me/bookings"); }}>My bookings</MenuItem>}<MenuItem icon={LogOut} danger onClick={() => { close(); logout(); }}>Sign out</MenuItem></div>}</Dropdown></span>
+          : <span className="hidden items-center gap-2 lg:flex"><Link to="/login"><Button variant="ghost" size="sm">Sign in</Button></Link><Link to="/register"><Button size="sm">Create account</Button></Link></span>}
+        <button type="button" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu(true)} className="grid h-10 w-10 place-items-center rounded-xl text-body hover:bg-slate-100 lg:hidden"><Menu className="h-5 w-5" /></button></div></nav>
+      {menu && createPortal(<div className="fixed inset-0 z-[200] lg:hidden"><div className="modal-backdrop absolute inset-0 animate-fade-in" onClick={() => setMenu(false)} />
+        <aside role="dialog" aria-modal="true" aria-label="Menu" className="absolute right-0 top-0 flex h-full w-[min(20rem,88vw)] animate-slide-in flex-col bg-white shadow-[var(--shadow-pop)]">
+          <div className="flex h-16 items-center justify-between border-b border-line px-4"><span className="text-sm font-bold text-ink">Menu</span><button type="button" aria-label="Close menu" onClick={() => setMenu(false)} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-slate-100"><X className="h-5 w-5" /></button></div>
+          <div className="flex-1 overflow-y-auto p-3"><ul className="grid gap-1">{links.map(([to, l]) => <li key={to}><Link to={to} className={`block rounded-xl px-4 py-3 text-base font-semibold ${loc.pathname === to ? "bg-brand-50 text-brand-600" : "text-ink hover:bg-slate-100"}`}>{l}</Link></li>)}</ul></div>
+          <div className="grid gap-2 border-t border-line p-4">{me.data ? <>
+            <Link to="/account/profile"><Button variant="secondary" className="w-full" icon={UserRound}>Profile & settings</Button></Link><Button variant="secondary" className="w-full !text-danger" icon={LogOut} onClick={logout}>Sign out</Button></>
+            : <><Link to="/login"><Button variant="secondary" className="w-full">Sign in</Button></Link><Link to="/register"><Button className="w-full">Create account</Button></Link></>}</div></aside></div>, document.body)}</header>
     <div className="flex-1"><div key={loc.pathname} className="mx-auto w-[90%] animate-fade-up py-6"><Outlet /></div></div><Footer />{overlay}</div>;
 }
 
 /** Chooses the frame from the URL. Hidden admin routes (/123456/…) render their own shell, with no public chrome at all. */
+const SEO: Record<string, [string, string]> = {
+  "/": ["Find a bus or van trip — live seats & fares", "Search live departures, seats and fares from transport parks in Sierra Leone and book your trip online with QR tickets."],
+  "/how-it-works": ["How it works", "Pick a trip, choose your seats, pay online or at the park, and board with a QR ticket. See how the NTS Transport Park Platform works."],
+  "/faq": ["Frequently asked questions", "Answers about tickets, payments, refunds and boarding on the NTS Transport Park Platform."],
+  "/contact": ["Contact us", "Questions about a booking or running a park on the platform? Send us a message."],
+  "/feedback": ["Share your feedback", "Rate your trip, report a concern or tell us how to improve the NTS Transport Park Platform."],
+  "/about": ["About", "The NTS Transport Park Platform connects passengers, drivers and park operators."],
+};
+function useSeo(pathname: string) {
+  useEffect(() => {
+    const pub = pathname in SEO || /^\/legal\//.test(pathname); const [t, d] = SEO[pathname] ?? ["NTS Transport Park Platform", "Live seats, fares and departures from transport parks."];
+    document.title = pub ? `${t} | NTS Transport Park Platform` : "NTS Transport Park Platform";
+    const set = (sel: string, attr: string, key: string, val: string) => { let el = document.head.querySelector<HTMLMetaElement | HTMLLinkElement>(sel); if (!el) { el = document.createElement(sel.startsWith("link") ? "link" : "meta") as any; el!.setAttribute(sel.startsWith("link") ? "rel" : attr, key); document.head.appendChild(el!); } el!.setAttribute(sel.startsWith("link") ? "href" : "content", val); };
+    set('meta[name="description"]', "name", "description", d); set('meta[property="og:title"]', "property", "og:title", t); set('meta[property="og:description"]', "property", "og:description", d);
+    set('meta[name="robots"]', "name", "robots", pub ? "index,follow" : "noindex,nofollow"); set('link[rel="canonical"]', "rel", "canonical", location.origin + (pub ? pathname : "/"));
+  }, [pathname]);
+}
 export function Frame() {
-  const { pathname } = useLocation();
+  const { pathname } = useLocation(); useSeo(pathname);
   if (/^\/\d{6}\/(login|forgot|reset|accept-invite)$/.test(pathname)) return <AuthFrame admin />;
   if (/^\/\d{6}(\/|$)/.test(pathname)) return <Outlet />;
   if (/^\/[^/]+\/login$/.test(pathname)) return <AuthFrame />;

@@ -16,7 +16,7 @@ const T = (r: any): string => r.tenantId, U = (r: any): string => r.auth.userId,
 
 export const ASSIGNABLE = ["PARK_ADMIN", "MANAGER", "CASHIER", "BOOKING_OFFICER", "FLEET_MANAGER", "MANIFEST_OFFICER", "DRIVER", "CONDUCTOR", "ACCOUNTANT", "SUPPORT_STAFF"] as const;
 /** Only the owner may create park administrators; nobody can grant ownership or platform roles here. */
-export const canAssign = (actorRole: string, target: string) => (ASSIGNABLE as readonly string[]).includes(target) && (target !== "PARK_ADMIN" || actorRole === "PARK_OWNER");
+export const canAssign = (actorRole: string, target: string) => (ASSIGNABLE as readonly string[]).includes(target) && (target !== "PARK_ADMIN" || actorRole === "PARK_OWNER") && (actorRole !== "MANAGER" || !["MANAGER", "PARK_ADMIN"].includes(target));
 
 staffRouter.post("/", asyncH(async (req, res) => {
   const v = z.object({ fullName: z.string().trim().min(2).max(100), role: z.enum(ASSIGNABLE), email: z.string().trim().toLowerCase().email().optional(), country: z.string().length(2).toUpperCase().optional(), phone: z.string().trim().max(20).optional() }).refine((x) => x.email || x.phone, "Email or phone required").parse(req.body);

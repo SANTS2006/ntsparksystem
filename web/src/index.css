@@ -180,3 +180,13 @@ input[type=checkbox], input[type=radio] { accent-color: #0b5aa6; width: 1.1rem; 
 select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .8rem center; padding-right: 2.4rem; }
 /* tailwind palette gaps in dark mode (tinted boxes that stayed white) */
 :root.dark { --color-blue-50: #0f2447; --color-blue-100: #14305f; --color-blue-200: #1d4584; --color-blue-700: #93c5fd; --color-blue-800: #bfdbfe; --color-blue-900: #dbeafe; --color-green-50: #0c2a22; --color-green-100: #12392c; --color-green-700: #86efac; --color-green-800: #bbf7d0; --color-red-100: #3a161b; --color-amber-100: #3b2a0a; --color-emerald-100: #0f3a2d; --color-emerald-800: #a7f3d0; --color-slate-800: #e6eefc; --color-slate-900: #f1f5fd; }
+
+/* ───────── Responsive safety: nothing may force the page to scroll sideways ───────── */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas { max-width: 100%; }
+.grid > *, .flex > * { min-width: 0; }
+pre, code { max-width: 100%; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+h1, h2, h3, p, td, li { overflow-wrap: anywhere; }
+table { width: 100%; }
+.overflow-x-auto { -webkit-overflow-scrolling: touch; }
+main { min-width: 0; }

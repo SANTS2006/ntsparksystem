@@ -50,7 +50,7 @@ export function Pos() {
   if (shift.isError) return <InlineAlert tone="danger">Please sign in with a staff account.</InlineAlert>;
 
   if (!shift.data) return (
-    <div className="mx-auto max-w-md"><PageHeader title="Open your shift" description="Count the cash in your drawer and enter it as the opening float to start selling." />
+    <div className="w-full"><PageHeader title="Open your shift" description="Count the cash in your drawer and enter it as the opening float to start selling." />
       {closeInfo && <div className="mb-4"><InlineAlert tone="info">{closeInfo}</InlineAlert></div>}
       <Card><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); open.mutate(); }}>
         <CurrencyField required label="Opening cash float" value={float} onValue={setFloat} hint="Cash in the drawer at the start of your shift" />

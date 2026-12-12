@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /park/
+Disallow: /me
+Disallow: /account/
+Disallow: /notifications
+Disallow: /welcome
+Disallow: /login
+Disallow: /register
+Disallow: /forgot
+Disallow: /reset
+Disallow: /activate
+Disallow: /api/
+Sitemap: https://ntsparksystem.onrender.com/sitemap.xml

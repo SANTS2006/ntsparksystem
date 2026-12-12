@@ -1,6 +1,7 @@
 import { Loading } from "./ui/kit";
 import { PhoneField, Select, TextField } from "./ui/forms";
 import { Mark } from "./layout/Shell";
+import { roleCan, useMe } from "./layout/Frames";
 import { useEffect, useState } from "react";
 import { Banknote, Bus, CalendarClock, ScanLine, Ticket, Users2, Wallet } from "lucide-react";
 import { Button, Card, EmptyState, InlineAlert, PageHeader, Skeleton, StatCard, StatusBadge } from "./ui/kit";
@@ -75,7 +76,7 @@ export function BrandingSettings() {
 
 type Dash = { sales: { online: string; cash: string; count: number }; bookings: { confirmed: number; pending: number }; trips: { id: string; departsAt: string; status: string; capacity: number; taken: number }[]; fleet: { total: number; byStatus: Record<string, number>; expiringDocs: number }; attention: { openShifts: number; shiftsNeedingReview: number; refundsAwaitingProvider: number } };
 export function ParkDashboard() {
-  const { slug } = useParams();
+  const { slug } = useParams(); const role = useMe().data?.activeSpace?.split(":")[2];
   const q = useQuery({ queryKey: ["dash", slug], queryFn: () => api<Dash>(`/parks/${slug}/dashboard`), refetchInterval: 30_000 });
   const nav = [["pos", "Cashier POS"], ["trips", "Trips"], ["fleet", "Fleet"], ["staff", "Staff"], ["reports", "Reports"], ["refunds", "Refunds"], ["reconciliation", "Reconciliation"], ["expenses", "Expenses"], ["settings", "Settings"]];
   const d = q.data; const tot = d ? BigInt(d.sales.online) + BigInt(d.sales.cash) : 0n;
@@ -83,7 +84,7 @@ export function ParkDashboard() {
   const L = q.isLoading;
   return (
     <>
-      <PageHeader title="Today at the park" description="Figures cover today in the park's time zone and refresh every 30 seconds." actions={<><Link to={`/park/${slug}/pos`}><Button icon={ScanLine}>Open cashier POS</Button></Link><Link to={`/park/${slug}/trips`}><Button variant="secondary" icon={CalendarClock}>Manage trips</Button></Link></>} />
+      <PageHeader title="Today at the park" description="Figures cover today in the park's time zone and refresh every 30 seconds." actions={<>{roleCan(role, "pos") && <Link to={`/park/${slug}/pos`}><Button icon={ScanLine}>Open cashier POS</Button></Link>}{roleCan(role, "trips") && <Link to={`/park/${slug}/trips`}><Button variant="secondary" icon={CalendarClock}>Manage trips</Button></Link>}</>} />
       {q.isError && <InlineAlert tone="warn">The dashboard is available to managers and owners.</InlineAlert>}
       {alerts.length > 0 && <div className="mb-5 grid gap-2">{alerts.map(([n, t]) => <InlineAlert key={String(t)} tone="warn"><b>{n}</b> {t}.</InlineAlert>)}</div>}
       {!q.isError && <>

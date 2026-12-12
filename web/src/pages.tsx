@@ -1,3 +1,4 @@
+import { PasswordInput } from "./ui/forms";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ export function Home() {
       <section className="relative overflow-hidden rounded-3xl bg-brand-900 p-8 text-white sm:p-12">
         <div className="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-brand-600/40 blur-3xl" aria-hidden /><div className="absolute -bottom-24 left-1/3 h-72 w-72 rounded-full bg-sky-500/20 blur-3xl" aria-hidden />
         <div className="relative max-w-xl"><h1 style={{ color: "#fff" }} className="text-3xl font-bold sm:text-4xl">Know before you go.</h1>
-          <p className="mt-3 text-blue-100">Live seats, fares and departures from transport parks.</p>
+          <p style={{ color: "#fff" }} className="mt-3">Live seats, fares and departures from transport parks.</p>
           <div className="mt-6 max-w-xs"><label htmlFor="d" className="mb-1.5 block text-sm font-medium text-blue-100">Travel date</label><input id="d" type="date" min={now} value={date} onChange={(e) => setDate(e.target.value)} className="w-full" /></div></div></section>
       <div className="mt-8 flex items-center justify-between"><h2 className="text-lg font-semibold">Departures</h2>{q.data && <span className="text-sm text-muted">{q.data.length} trip{q.data.length === 1 ? "" : "s"}</span>}</div>
       <div className="mt-4 grid gap-3">

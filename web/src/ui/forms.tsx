@@ -101,3 +101,10 @@ export function FileDrop({ label, accept = "image/jpeg,image/png,image/webp,appl
 
 /* ── Form layout helpers ── */
 export const FormSection = ({ title, description, children }: { title: string; description?: string; children: ReactNode }) => <fieldset className="grid gap-4 border-t border-line pt-5 first:border-0 first:pt-0 md:grid-cols-[220px_1fr] md:gap-8"><legend className="sr-only">{title}</legend><div><h3 className="text-sm font-semibold text-ink">{title}</h3>{description && <p className="mt-1 text-xs text-muted">{description}</p>}</div><div className="grid gap-4 sm:grid-cols-2">{children}</div></fieldset>;
+
+/** Bare password input with a show/hide eye (for forms that don't use the labelled PasswordField). */
+export function PasswordInput(p: InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  return <div className="relative"><input {...p} type={show ? "text" : "password"} className={(p.className ?? "") + " pr-11"} />
+    <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted hover:text-ink">{show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div>;
+}

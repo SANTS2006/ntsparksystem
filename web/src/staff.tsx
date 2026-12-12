@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { api } from "./api";
+import { useMe } from "./layout/Frames";
 import { Button, InlineAlert, Modal, PageHeader, StatusBadge, ask, useToast } from "./ui/kit";
 import { Select, TextField, PhoneField } from "./ui/forms";
 import { DataTable } from "./ui/DataTable";
@@ -13,7 +14,8 @@ type S = { userId: string; name: string; email?: string; phone?: string; role: s
 
 export function StaffAdmin() {
   const { slug } = useParams(); const qc = useQueryClient(); const toast = useToast();
-  const blank = { fullName: "", role: "MANAGER", email: "", phone: "" }; const [f, setF] = useState(blank); const [open, setOpen] = useState(false); const [err, setErr] = useState("");
+  const blank = { fullName: "", role: "MANAGER", email: "", phone: "" }; const me = useMe(); const myRole = me.data?.activeSpace?.split(":")[2]; const roleOpts = ROLES.filter(([r]) => (r !== "PARK_ADMIN" || myRole === "PARK_OWNER") && (myRole !== "MANAGER" || !["MANAGER", "PARK_ADMIN"].includes(r)));
+  const [f, setF] = useState(blank); const [open, setOpen] = useState(false); const [err, setErr] = useState("");
   const list = useQuery({ queryKey: ["staff", slug], queryFn: () => api<S[]>(`/parks/${slug}/staff`) });
   const add = useMutation({ mutationFn: () => api<{ activationSent: boolean }>(`/parks/${slug}/staff`, { method: "POST", body: JSON.stringify({ ...f, email: f.email || undefined, phone: f.phone || undefined }) }),
     onSuccess: (r) => { toast.success(r.activationSent ? "Invitation sent: they will receive their login email, role and workspace link." : "Existing user added with the new role and notified."); setOpen(false); setF(blank); setErr(""); qc.invalidateQueries({ queryKey: ["staff", slug] }); }, onError: (e: any) => setErr(e.message) });
@@ -30,7 +32,7 @@ export function StaffAdmin() {
     <Modal open={open} onClose={() => setOpen(false)} title="Add a staff member" footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button form="staff-form" type="submit" loading={add.isPending}>Add & send invitation</Button></>}>
       <form id="staff-form" className="grid gap-4" onSubmit={(e) => { e.preventDefault(); setErr(""); if (!f.email && !f.phone) return setErr("Enter an email address or a phone number"); add.mutate(); }}>
         <TextField required minLength={2} label="Full name" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} />
-        <Select label="Role in this park" value={f.role} onChange={(v) => setF({ ...f, role: v })} options={ROLES.map(([value, label]) => ({ value, label }))} />
+        <Select label="Role in this park" value={f.role} onChange={(v) => setF({ ...f, role: v })} options={roleOpts.map(([value, label]) => ({ value, label }))} />
         <div className="grid gap-4 sm:grid-cols-2"><TextField type="email" label="Email address" placeholder="name@example.com" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /><PhoneField label="Phone number" placeholder="+232 76 000000" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></div>
         <InlineAlert tone="info">They receive an email with their login, their role, a link to set their own password and a link to this park's workspace. Passwords are never sent by email.</InlineAlert>
         {err && <InlineAlert tone="danger">{err}</InlineAlert>}</form></Modal>
