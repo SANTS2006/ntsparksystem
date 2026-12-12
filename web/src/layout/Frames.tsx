@@ -13,7 +13,7 @@ import { ThemeToggle } from "../ui/theme";
 
 export type Space = { slug: string; name: string; role: string; logoUrl: string | null };
 export type Me = { id: string; fullName: string; email: string | null; phoneE164: string | null; avatarUrl: string | null; hasPassword: boolean; emailVerified: string | null; phoneVerified: string | null; memberships: { role: string; tenant: { slug: string; name: string } }[]; spaces: { customer: boolean; parks: Space[] }; activeSpace: string | null };
-export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/auth/me"), retry: false, staleTime: 60_000 });
+export const useMe = () => useQuery({ queryKey: ["me"], queryFn: async () => { const m = await api<Me & { csrfToken?: string }>("/auth/me"); if (m.csrfToken) setCsrf(m.csrfToken); return m; }, retry: false, staleTime: 60_000 });
 const label = (r: string) => r.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 /** Where this user should be after signing in: staff → their space, customers → the website. */
 export const homeFor = (me: Me) => { const sp = me.activeSpace; if (sp?.startsWith("park:")) return `/park/${sp.split(":")[1]}`; if (sp === "customer") return "/"; return me.spaces.parks[0] ? `/park/${me.spaces.parks[0].slug}` : "/"; };
@@ -29,7 +29,14 @@ export function LogoutScreen({ mark }: { mark: { url?: string | null; name: stri
 /** Sign-out with a branded activity screen (park logo/initials inside a park, system logo elsewhere). Ends the server session, clears all cached data. */
 function useSignOut(mark: { url?: string | null; name: string } | null, to: string) {
   const qc = useQueryClient(); const [busy, setBusy] = useState(false);
-  const signOut = () => { setBusy(true); Promise.all([api("/auth/logout", { method: "POST" }).catch(() => null), new Promise((r) => setTimeout(r, 1100))]).finally(() => { setCsrf(""); qc.clear(); window.location.replace(to); }); };
+  const signOut = () => {
+    setBusy(true);
+    const end = async () => { // /auth/me rotates the CSRF token, so fetch a fresh one first, then end the server session (retry once, then sign out everywhere as a fallback)
+      for (let i = 0; i < 2; i++) { try { const m = await api<{ csrfToken?: string }>("/auth/me"); if (m.csrfToken) setCsrf(m.csrfToken); await api("/auth/logout", { method: "POST" }); return; } catch (e: any) { if (e?.status === 401) return; } }
+      await api("/auth/logout-all", { method: "POST" }).catch(() => null);
+    };
+    Promise.all([end(), new Promise((r) => setTimeout(r, 1100))]).finally(() => { setCsrf(""); qc.clear(); window.location.replace(to); });
+  };
   return { signOut, overlay: busy ? <LogoutScreen mark={mark} /> : null };
 }
 
@@ -68,7 +75,7 @@ export function SpaceFrame({ inPark }: { inPark?: boolean }) {
   const pk = me.data?.spaces.parks.find((p) => p.slug === slug && p.role === role) ?? me.data?.spaces.parks.find((p) => p.slug === slug);
   const mark = slug && pk ? { url: pk.logoUrl, name: pk.name } : null;
   const dash = useQuery({ queryKey: ["dash", slug, role], queryFn: () => api<any>(`/parks/${slug}/dashboard`), retry: false, refetchInterval: 60_000, enabled: !!me.data && !!role && !!slug });
-  const { signOut, overlay } = useSignOut(mark, slug ? "/login" : "/login");
+  const { signOut, overlay } = useSignOut(mark, "/");
   if (!me.data) return <PageLoader />;
   const u = me.data, extra = <SpaceSwitcher me={u} slug={slug} />;
   const shellUser = { name: u.fullName, role: role ? label(role) : slug ? "Not active" : "Customer", email: u.email, phone: u.phoneE164, avatar: u.avatarUrl };
