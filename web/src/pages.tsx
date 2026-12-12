@@ -13,7 +13,7 @@ export function Home() {
   const q = useQuery({ queryKey: ["trips", date], queryFn: () => api<Trip[]>(`/public/trips?date=${date}`), refetchInterval: 15000 });
   const now = new Date().toISOString().slice(0, 10);
   return (
-    <div className="w-full px-4 py-6 sm:px-6">
+    <div className="w-full">
       <section className="relative overflow-hidden rounded-3xl bg-brand-900 p-8 text-white sm:p-12">
         <div className="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-brand-600/40 blur-3xl" aria-hidden /><div className="absolute -bottom-24 left-1/3 h-72 w-72 rounded-full bg-sky-500/20 blur-3xl" aria-hidden />
         <div className="relative max-w-xl"><h1 style={{ color: "#fff" }} className="text-3xl font-bold sm:text-4xl">Know before you go.</h1>

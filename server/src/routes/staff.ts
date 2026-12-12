@@ -52,6 +52,30 @@ staffRouter.post("/:userId/resend-activation", asyncH(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Multiple roles per person: add / remove one role (a user holds several memberships in the same park and switches between them).
+staffRouter.post("/:userId/roles", asyncH(async (req, res) => {
+  const uid = z.string().uuid().parse(req.params.userId); const v = z.object({ role: z.enum(ASSIGNABLE) }).parse(req.body);
+  if (!canAssign(ROLE(req), v.role)) return res.status(403).json({ error: "You cannot assign that role" });
+  const has = await prisma.membership.findFirst({ where: { tenantId: T(req), userId: uid, status: "ACTIVE" } });
+  if (!has) return res.status(404).json({ error: "Not a member of this park" });
+  const m = await prisma.membership.upsert({ where: { tenantId_userId_role: { tenantId: T(req), userId: uid, role: v.role } }, update: { status: "ACTIVE" }, create: { tenantId: T(req), userId: uid, role: v.role } });
+  const tn = await prisma.tenant.findUnique({ where: { id: T(req) }, select: { name: true, slug: true } });
+  await notify([uid], { kind: "STAFF", tenantId: T(req), title: `New role: ${v.role.toLowerCase().replace(/_/g, " ")}`, body: `You were given an additional role at ${tn?.name}. Use the role switcher in the sidebar.`, link: `/park/${tn?.slug}` });
+  await audit("staff.role.added", { tenantId: T(req), actorId: U(req), resource: uid, ip: req.ip, meta: { role: v.role } });
+  res.status(201).json({ id: m.id });
+}));
+staffRouter.delete("/:userId/roles/:role", asyncH(async (req, res) => {
+  const uid = z.string().uuid().parse(req.params.userId); const role = z.enum(ASSIGNABLE).parse(req.params.role);
+  if (uid === U(req)) return res.status(409).json({ error: "You cannot change your own roles" });
+  if (!canAssign(ROLE(req), role)) return res.status(403).json({ error: "You cannot remove that role" });
+  const left = await prisma.membership.count({ where: { tenantId: T(req), userId: uid, role: { not: role }, status: "ACTIVE" } });
+  if (!left) return res.status(409).json({ error: "A person must keep at least one role. Suspend them instead." });
+  const r = await prisma.membership.deleteMany({ where: { tenantId: T(req), userId: uid, role } });
+  if (!r.count) return res.status(404).json({ error: "Not found" });
+  await audit("staff.role.removed", { tenantId: T(req), actorId: U(req), resource: uid, ip: req.ip, meta: { role } });
+  res.json({ ok: true });
+}));
+
 // Suspend this park's membership only (account and other parks untouched); history is kept. Cannot suspend yourself or an owner.
 staffRouter.post("/:userId/suspend", asyncH(async (req, res) => {
   const uid = z.string().uuid().parse(req.params.userId);

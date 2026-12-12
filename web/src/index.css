@@ -186,7 +186,22 @@ html, body { max-width: 100%; overflow-x: hidden; }
 img, svg, video, canvas { max-width: 100%; }
 .grid > *, .flex > * { min-width: 0; }
 pre, code { max-width: 100%; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
-h1, h2, h3, p, td, li { overflow-wrap: anywhere; }
+h1, h2, h3, p, li { overflow-wrap: anywhere; }
 table { width: 100%; }
 .overflow-x-auto { -webkit-overflow-scrolling: touch; }
 main { min-width: 0; }
+
+/* tables: cells never wrap — the table box scrolls sideways instead */
+td, th { white-space: nowrap; }
+td .line-clamp-2, td .line-clamp-3, td [class*="line-clamp"] { white-space: normal; min-width: 18rem; }
+/* browser autofill must not paint a white box over the field */
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, textarea:-webkit-autofill, select:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px var(--color-surface) inset !important; box-shadow: 0 0 0 1000px var(--color-surface) inset !important; -webkit-text-fill-color: var(--color-ink) !important; caret-color: var(--color-ink); transition: background-color 9999s ease-in-out 0s; }
+.auth-bg .glass input:-webkit-autofill, .auth-bg .glass input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px #0c2a4d inset !important; box-shadow: 0 0 0 1000px #0c2a4d inset !important; -webkit-text-fill-color: #fff !important; caret-color: #fff; }
+input::selection, textarea::selection { background: rgb(26 114 196 / .45); color: inherit; }
+.auth-bg .glass input::selection { background: rgb(181 211 52 / .45); color: #fff; }
+/* error messages: clearly red, on a red tint */
+.field-error { display: block; margin-top: .4rem; padding: .3rem .6rem; border-radius: 8px; border: 1px solid rgb(220 38 38 / .35); background: rgb(220 38 38 / .1); color: #b91c1c !important; font-size: .8rem; font-weight: 600; }
+:root.dark .field-error { background: rgb(248 113 113 / .15); border-color: rgb(248 113 113 / .45); color: #fecaca !important; }
+.auth-bg .glass .field-error { background: rgb(239 68 68 / .22) !important; border: 1px solid rgb(252 165 165 / .55); color: #ffe4e4 !important; }
+/* hero form labels */
+section.bg-brand-900 label, section.bg-brand-900 .text-muted { color: #fff !important; }

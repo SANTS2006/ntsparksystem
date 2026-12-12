@@ -58,7 +58,7 @@ export function Shell({ brand, groups, user, onLogout, crumbRoot, profileLinks, 
     <aside aria-label="Main navigation" className={cn("on-dark side-bg scroll-dark flex h-full flex-col transition-[width] duration-300", slim ? "w-[76px]" : "w-64")}>
       <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-white/10 px-3">{mark ? <Mark {...mark} /> : <Logo chip className="h-10 w-[72px] shrink-0" />}{!slim && <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{brand}</p>{tag && <p className="truncate text-[11px] text-slate-400">{tag}</p>}</div>}</div>
       {!slim && sidebarExtra}
-      <nav className="scroll-dark flex-1 overflow-y-auto px-3 py-4">{groups.map((g, gi) => <div key={gi} className="mb-4">
+      <nav className="scroll-dark min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">{groups.map((g, gi) => <div key={gi} className="mb-4">
         {g.title && (slim ? <hr className="mx-2 mb-2 border-white/10" /> : <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{g.title}</p>)}
         <ul className="grid gap-0.5">{g.items.map((it) => <li key={it.to}><NavLink to={it.to} end={it.end} title={slim ? it.label : undefined} aria-label={slim ? it.label : undefined}
           className={({ isActive }) => cn("group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors", slim && "justify-center", isActive ? "bg-white/10 text-white" : "hover:bg-white/5 hover:text-white")}>
